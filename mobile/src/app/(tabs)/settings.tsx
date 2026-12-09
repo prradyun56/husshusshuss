@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, Text, TextInput } from "react-native";
 import { call, User } from "@/lib/api";
 import { useConfig } from "@/lib/config";
@@ -6,6 +6,12 @@ import { SmsSection } from "@/lib/SmsSection";
 import { Box, Button, ErrorText, Muted, s, Title } from "@/lib/ui";
 
 export default function Settings() {
+  const { cfg, ready } = useConfig();
+  if (!ready) return null;
+  return <SettingsForm key={`${cfg.url}|${cfg.token}|${cfg.user}`} />;
+}
+
+function SettingsForm() {
   const { cfg, save, clear } = useConfig();
   const [url, setUrl] = useState(cfg.url);
   const [token, setToken] = useState(cfg.token);
@@ -13,12 +19,6 @@ export default function Settings() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setUrl(cfg.url);
-    setToken(cfg.token);
-    setUser(cfg.user);
-  }, [cfg]);
 
   const test = async () => {
     setBusy(true);

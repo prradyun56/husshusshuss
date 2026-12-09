@@ -76,7 +76,7 @@ export default function NewGoal() {
           { value: "until_target", label: "Locked until the target", hint: "Can't withdraw until it's fully saved" },
         ]}
       />
-      <Muted>Once money is saved in a locked goal, the lock can't be loosened.</Muted>
+      <Muted>Once money is saved in a locked goal, the lock cannot be loosened.</Muted>
       <Button label={busy ? "Saving..." : "Add goal"} primary disabled={busy} onPress={submit} />
       {err ? <ErrorText>{err}</ErrorText> : null}
     </ScrollView>

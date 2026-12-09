@@ -2,9 +2,15 @@ import { Tabs } from "expo-router";
 import { Text } from "react-native";
 import { c } from "@/lib/ui";
 
-const icon =
-  (glyph: string) =>
-  ({ color }: { color: unknown }) => <Text style={{ fontSize: 18, color: color as string }}>{glyph}</Text>;
+function TabIcon({ glyph, color }: { glyph: string; color: unknown }) {
+  return <Text style={{ fontSize: 18, color: color as string }}>{glyph}</Text>;
+}
+
+const icon = (glyph: string) => {
+  const Icon = ({ color }: { color: unknown }) => <TabIcon glyph={glyph} color={color} />;
+  Icon.displayName = `TabIcon(${glyph})`;
+  return Icon;
+};
 
 export default function TabLayout() {
   return (

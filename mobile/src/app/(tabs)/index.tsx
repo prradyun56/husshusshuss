@@ -1,9 +1,10 @@
 import { Link } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
-import { call, Config, Dashboard, day, rs, userPath } from "@/lib/api";
+import { call, Config, Dashboard, rs, userPath } from "@/lib/api";
 import { toPaise } from "@/lib/form";
-import { Bar, Box, Button, c, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
+import { Box, Button, c, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
+import { GoalCard } from "@/lib/GoalCard";
 import { useLoad } from "@/lib/useLoad";
 
 const load = (cfg: Config) => call<Dashboard>(cfg, userPath(cfg, "/dashboard"));
@@ -72,7 +73,7 @@ export default function Home() {
       {!data && !error ? <Loading /> : null}
       {cfg.user === "demo" ? (
         <Box>
-          <Title>You're looking at the demo account</Title>
+          <Title>You are looking at the demo account</Title>
           <Muted>Set up your own account with your real balance and goals.</Muted>
           <Link href="/setup" style={{ color: c.accent, marginTop: 4 }}>
             Set up my account
@@ -125,22 +126,7 @@ export default function Home() {
           </View>
           {data.goals.length === 0 ? <Muted>No goals yet. Add one so BuckMe knows where to put savings.</Muted> : null}
           {data.goals.map((g) => (
-            <Box key={g.id}>
-              <View style={s.row}>
-                <Text style={s.title}>{g.name}</Text>
-                <Muted>by {day(g.deadline)}</Muted>
-              </View>
-              <Bar value={g.target ? g.saved / g.target : 0} />
-              <Muted>
-                {rs(g.saved)} of {rs(g.target)}
-              </Muted>
-              {g.unlock_note ? (
-                <Text style={{ fontSize: 13, color: g.available ? c.good : c.warn }}>
-                  {g.available ? "🔓 " : "🔒 "}
-                  {g.unlock_note.charAt(0).toUpperCase() + g.unlock_note.slice(1)}
-                </Text>
-              ) : null}
-            </Box>
+            <GoalCard key={g.id} g={g} cfg={cfg} onChanged={reload} />
           ))}
           <Box>
             <Title>Add a bank SMS</Title>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, PermissionsAndroid, Platform, Text, View } from "react-native";
 import { ForwarderStatus, SmsForwarder } from "../../modules/sms-forwarder";
 import { useConfig } from "./config";
@@ -10,13 +10,9 @@ export function SmsSection() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (SmsForwarder) setSt(await SmsForwarder.status());
-  }, []);
-
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    SmsForwarder?.status().then(setSt);
+  }, []);
 
   useEffect(() => {
     if (SmsForwarder && st?.enabled && cfg.url && cfg.token) {
