@@ -10,6 +10,7 @@ import (
 	"buckme/internal/agentclient"
 	"buckme/internal/api"
 	"buckme/internal/engine"
+	"buckme/internal/payout"
 	"buckme/internal/seed"
 	"buckme/internal/store"
 )
@@ -38,12 +39,20 @@ func main() {
 	agentURL := env("AGENT_URL", "http://localhost:8000")
 	agent := agentclient.New(agentURL)
 	eng := engine.New(st, agent)
+	pay, err := payout.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	if env("SEED", "true") == "true" {
 		if err := seed.Run(ctx, st, eng, agent.Healthy); err != nil {
 			log.Fatal(err)
 		}
 	}
-	srv := &api.Server{Store: st, Engine: eng, SMS: agent, AgentURL: agentURL}
+	if pay != nil {
+		eng.Payout = pay // set after seeding so demo data never creates payouts
+		log.Print("payouts: razorpay test mode")
+	}
+	srv := &api.Server{Store: st, Engine: eng, SMS: agent, AgentURL: agentURL, Payout: pay}
 	router := srv.Router()
 	if pub := os.Getenv("PUBLIC_ADDR"); pub != "" {
 		token := os.Getenv("API_TOKEN")

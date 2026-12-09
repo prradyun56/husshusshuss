@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"math/rand"
 	"net/http"
 	"net/http/httputil"
@@ -22,6 +23,7 @@ import (
 	"buckme/internal/engine"
 	"buckme/internal/ingest"
 	"buckme/internal/model"
+	"buckme/internal/payout"
 	"buckme/internal/policy"
 	"buckme/internal/store"
 )
@@ -35,6 +37,7 @@ type Server struct {
 	Engine   *engine.Engine
 	SMS      SMSParser
 	AgentURL string
+	Payout   payout.Provider // nil: no external payouts
 }
 
 func (s *Server) Router() http.Handler {
@@ -59,6 +62,7 @@ func (s *Server) Router() http.Handler {
 			r.Post("/sms", s.postSMS)
 			r.Get("/proposals", s.listProposals)
 			r.Get("/ledger", s.ledger)
+			r.Post("/transfers/{tid}/payout/refresh", s.refreshPayout)
 		})
 		r.Post("/proposals/{pid}/approve", s.approve)
 		r.Post("/proposals/{pid}/decline", s.decline)
@@ -187,6 +191,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	month, _ := s.Store.SavedBetween(ctx, uid, m, m.AddDate(0, 1, 0))
 	total, _ := s.Store.SavedBetween(ctx, uid, time.Unix(0, 0), now.AddDate(1, 0, 0))
 	props, _ := s.Store.ListProposals(ctx, uid, "", 0)
+	transfers, _ := s.Store.ListTransfers(ctx, uid, 20)
 	counts := map[string]int{}
 	for _, p := range props {
 		counts[p.Status]++
@@ -206,6 +211,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		"saved_total": model.SetAside(goals),
 		"saved_ever":  total,
 		"counts":      counts,
+		"transfers":   nonNil(transfers),
 	})
 }
 
@@ -383,8 +389,34 @@ func (s *Server) withdraw(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
+		if s.Payout != nil {
+			// The withdrawal is already ledgered; a payout failure is recorded on the transfer, not returned.
+			if t, err = payout.Sync(ctx, s.Store, s.Payout, t, now); err != nil {
+				log.Printf("payout for %s: %v", t.ID, err)
+			}
+		}
 	}
 	writeJSON(w, 200, map[string]any{"transfer": t, "created": created})
+}
+
+// refreshPayout re-sends a transfer Razorpay never accepted (same idempotency key) or pulls the latest payout status.
+func (s *Server) refreshPayout(w http.ResponseWriter, r *http.Request) {
+	if s.Payout == nil {
+		fail(w, badRequest("razorpay is not configured"))
+		return
+	}
+	ctx := r.Context()
+	t, err := s.Store.GetTransfer(ctx, chi.URLParam(r, "uid"), chi.URLParam(r, "tid"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	t, err = payout.Sync(ctx, s.Store, s.Payout, t, time.Now().UTC())
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, t)
 }
 
 func (s *Server) setBalance(w http.ResponseWriter, r *http.Request) {
@@ -564,6 +596,7 @@ func (s *Server) postSMS(w http.ResponseWriter, r *http.Request) {
 type proposalView struct {
 	model.Proposal
 	Transaction *model.Transaction `json:"transaction,omitempty"`
+	Transfer    *model.Transfer    `json:"transfer,omitempty"`
 }
 
 func (s *Server) listProposals(w http.ResponseWriter, r *http.Request) {
@@ -579,11 +612,21 @@ func (s *Server) listProposals(w http.ResponseWriter, r *http.Request) {
 	for _, t := range txns {
 		byID[t.ID] = t
 	}
+	transfers, _ := s.Store.ListTransfers(ctx, uid, 0)
+	byProposal := make(map[string]model.Transfer, len(transfers))
+	for _, t := range transfers {
+		if t.ProposalID != "" {
+			byProposal[t.ProposalID] = t
+		}
+	}
 	out := make([]proposalView, 0, len(props))
 	for _, p := range props {
 		v := proposalView{Proposal: p}
 		if t, ok := byID[p.TxnID]; ok {
 			v.Transaction = &t
+		}
+		if t, ok := byProposal[p.ID]; ok {
+			v.Transfer = &t
 		}
 		out = append(out, v)
 	}

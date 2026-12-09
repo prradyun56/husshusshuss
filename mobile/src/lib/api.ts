@@ -44,6 +44,16 @@ export type Proposal = {
   explanation: string;
   created_at: string;
   transaction?: Transaction;
+  transfer?: Transfer;
+};
+
+export type Transfer = {
+  id: string;
+  amount: number;
+  kind: string;
+  time: string;
+  provider_ref?: string;
+  provider_status?: string;
 };
 
 export type Dashboard = {
@@ -55,6 +65,7 @@ export type Dashboard = {
   set_aside?: number;
   free?: number;
   counts: Record<string, number>;
+  transfers?: Transfer[];
 };
 
 export type Config = { url: string; token: string; user: string };

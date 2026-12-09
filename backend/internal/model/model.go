@@ -128,6 +128,8 @@ type Transfer struct {
 	Amount         int64     `json:"amount"`
 	Time           time.Time `json:"time"`
 	Kind           string    `json:"kind"`
+	ProviderRef    string    `json:"provider_ref,omitempty"`
+	ProviderStatus string    `json:"provider_status,omitempty"`
 }
 
 const (
