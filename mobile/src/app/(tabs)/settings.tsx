@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput } from "react-native";
 import { call, User } from "@/lib/api";
 import { useConfig } from "@/lib/config";
+import { SmsSection } from "@/lib/SmsSection";
 import { Box, Button, ErrorText, Muted, s, Title } from "@/lib/ui";
 
 export default function Settings() {
@@ -49,6 +50,7 @@ export default function Settings() {
         {msg ? <Text style={[s.text, { color: "#137a3a" }]}>{msg}</Text> : null}
         {err ? <ErrorText>{err}</ErrorText> : null}
       </Box>
+      <SmsSection />
       <Box>
         <Title>Sandbox only</Title>
         <Muted>BuckMe moves pretend money between pretend accounts. Your real bank is never touched.</Muted>
