@@ -1,0 +1,7 @@
+time,amount,direction,merchant,memo,ref
+2026-12-09T08:40:00Z,62.00,debit,Chai Point,morning chai,seed-csv-1
+2026-12-09T12:55:00Z,147.30,debit,Swiggy,lunch,seed-csv-2
+2026-12-09T15:10:00Z,18.00,debit,Xerox Corner,notes,seed-csv-3
+2026-12-09T18:25:00Z,389.50,debit,Uber India,ride home,seed-csv-4
+2026-12-09T20:05:00Z,1249.00,debit,Myntra,shoes,seed-csv-5
+2026-12-09T21:30:00Z,233.00,debit,Zomato,"dinner, shared",seed-csv-6

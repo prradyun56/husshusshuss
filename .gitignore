@@ -1,0 +1,10 @@
+.env
+node_modules/
+.next/
+*.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+backend/bin/
+.claude/settings.local.json
+.claude/
