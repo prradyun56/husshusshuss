@@ -102,3 +102,10 @@ def test_pick_goal_spreads_over_time():
         picks.append(gid)
         next(x for x in g if x["id"] == gid)["saved"] += 100
     assert picks.count("a") > picks.count("b") > 0
+
+
+def test_roundup_never_exceeds_payment():
+    fc = forecast(history(), NOW)
+    for paise in (1000, 1050, 2500, 4999, 9900, 14730):
+        r = roundup.adaptive(paise, fc, 5000000, LIMITS, 0, 0)
+        assert r.amount <= paise, (paise, r)

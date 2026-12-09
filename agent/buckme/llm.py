@@ -148,16 +148,26 @@ AMOUNT_RE = re.compile(r"(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", r
 DEBIT_RE = re.compile(r"\b(debited|spent|paid|sent|withdrawn)\b", re.IGNORECASE)
 CREDIT_RE = re.compile(r"\b(credited|received|deposited)\b", re.IGNORECASE)
 PARTY_RE = re.compile(
-    r"\b(to|at|from)\s+(?:vpa\s+)?([A-Za-z0-9*&.@' _-]{2,40}?)(?=\s+(?:on|via|ref|upi|avl|bal|a/c)\b|\s*[(,;]|\.\s|\.$|$)",
+    r"\b(to|at|from)\s+(?:vpa\s+)?([A-Za-z0-9*&.@'/ _-]{2,40}?)(?=\s+(?:on|via|ref|upi|avl|bal|a/c)\b|\s*[(,;]|\.\s|\.$|$)",
     re.IGNORECASE,
 )
 REF_RE = re.compile(r"\b(?:ref(?:\s*no)?|upi(?:\s*ref(?:\s*no)?)?|txn\s*id)[:.\s#]*((?=[A-Za-z]*\d)[A-Za-z0-9]{6,20})", re.IGNORECASE)
 OWN_ACCOUNT_RE = re.compile(r"\bbank\b|\ba/c\b|\bxx\d+", re.IGNORECASE)
 
 
+FOOTER_RE = re.compile(r"\b(not you|call \d|sms block)", re.IGNORECASE)
+
+
 def counterparty(text: str, direction: str) -> str:
+    cut = FOOTER_RE.search(text)
+    if cut:
+        text = text[: cut.start()]
     want = ("from",) if direction == "credit" else ("to", "at")
-    found = [(m.group(1).lower(), m.group(2).strip()) for m in PARTY_RE.finditer(text)]
+    found = []
+    for k in re.finditer(r"\b(?:to|at|from)\s", text, re.IGNORECASE):
+        m = PARTY_RE.match(text, k.start())
+        if m:
+            found.append((m.group(1).lower(), m.group(2).strip()))
     found = [(k, v) for k, v in found if v and not OWN_ACCOUNT_RE.search(v)]
     for k, v in found:
         if k in want:

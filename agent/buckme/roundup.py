@@ -61,6 +61,9 @@ def adaptive(txn_amount: int, fc: Forecast, balance: int, limits: dict, saved_to
         prob = fc.overdraft_prob(balance, amt)
         if amt == 0:
             return RoundUp(0, unit, room, prob, f"purchase is already a multiple of Rs {unit // 100}")
+        if amt > txn_amount:
+            idx -= 1
+            continue
         if amt <= cap and amt <= floor_room and prob <= 0.8 * threshold:
             return RoundUp(amt, unit, room, prob, f"round up to the next Rs {unit // 100}; 7-day headroom Rs {room / 100:,.0f}")
         idx -= 1
