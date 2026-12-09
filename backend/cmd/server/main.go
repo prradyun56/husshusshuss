@@ -44,8 +44,20 @@ func main() {
 		}
 	}
 	srv := &api.Server{Store: st, Engine: eng, SMS: agent, AgentURL: agentURL}
+	router := srv.Router()
+	if pub := os.Getenv("PUBLIC_ADDR"); pub != "" {
+		token := os.Getenv("API_TOKEN")
+		if len(token) < api.MinTokenLen {
+			log.Fatalf("PUBLIC_ADDR is set but API_TOKEN is missing or shorter than %d characters", api.MinTokenLen)
+		}
+		ps := &http.Server{Addr: pub, Handler: api.RequireToken(token, router), ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			log.Printf("public listener on %s (token required)", pub)
+			log.Fatal(ps.ListenAndServe())
+		}()
+	}
 	addr := env("ADDR", ":8080")
 	log.Printf("listening on %s, agent at %s", addr, agentURL)
-	hs := &http.Server{Addr: addr, Handler: srv.Router(), ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
 }

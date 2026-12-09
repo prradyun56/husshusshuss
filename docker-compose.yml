@@ -31,8 +31,11 @@ services:
       DATABASE_URL: postgres://saveguard:saveguard@postgres:5432/saveguard?sslmode=disable
       AGENT_URL: http://agent:8000
       SEED: "true"
+      API_TOKEN: ${API_TOKEN:-}
+      PUBLIC_ADDR: ${PUBLIC_ADDR:-}
     ports:
       - "8080:8080"
+      - "8081:8081"
 
   web:
     build:
