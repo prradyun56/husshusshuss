@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 var Genesis = strings.Repeat("0", 64)

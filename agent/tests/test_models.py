@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
-from saveguard import allocator, roundup
-from saveguard.forecaster import forecast
+from buckme import allocator, roundup
+from buckme.forecaster import forecast
 
 NOW = datetime(2026, 3, 15, 12, tzinfo=timezone.utc)
 

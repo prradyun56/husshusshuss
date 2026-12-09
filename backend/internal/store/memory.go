@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"saveguard/internal/audit"
-	"saveguard/internal/model"
+	"buckme/internal/audit"
+	"buckme/internal/model"
 )
 
 type Memory struct {

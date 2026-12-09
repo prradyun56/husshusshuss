@@ -1,6 +1,6 @@
 import pytest
 
-from saveguard.llm import regex_sms
+from buckme.llm import regex_sms
 
 CASES = [
     (

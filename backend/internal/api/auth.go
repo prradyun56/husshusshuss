@@ -19,7 +19,7 @@ func RequireToken(token string, next http.Handler) http.Handler {
 		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		sum := sha256.Sum256([]byte(got))
 		if !ok || token == "" || subtle.ConstantTimeCompare(sum[:], want[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="saveguard"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="buckme"`)
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "missing or wrong access token"})
 			return
 		}

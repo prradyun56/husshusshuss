@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 func chain(n int) []model.AuditEntry {

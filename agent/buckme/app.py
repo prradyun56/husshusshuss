@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from . import allocator, llm, service
 from .forecaster import forecast
 
-app = FastAPI(title="SaveGuard agent")
+app = FastAPI(title="BuckMe agent")
 
 
 class LimitsIn(BaseModel):

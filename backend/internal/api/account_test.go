@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"saveguard/internal/model"
-	"saveguard/internal/store"
+	"buckme/internal/model"
+	"buckme/internal/store"
 )
 
 func newTestServer(t *testing.T) (*Server, http.Handler) {

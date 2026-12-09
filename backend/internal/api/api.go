@@ -17,13 +17,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"saveguard/internal/agentclient"
-	"saveguard/internal/audit"
-	"saveguard/internal/engine"
-	"saveguard/internal/ingest"
-	"saveguard/internal/model"
-	"saveguard/internal/policy"
-	"saveguard/internal/store"
+	"buckme/internal/agentclient"
+	"buckme/internal/audit"
+	"buckme/internal/engine"
+	"buckme/internal/ingest"
+	"buckme/internal/model"
+	"buckme/internal/policy"
+	"buckme/internal/store"
 )
 
 type SMSParser interface {
@@ -287,7 +287,7 @@ func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) {
 	dest := strings.TrimSpace(in.Destination)
 	vault := dest == ""
 	if vault {
-		dest = "SG-VAULT-" + strings.ToUpper(id)
+		dest = "BM-VAULT-" + strings.ToUpper(id)
 	}
 	g := model.Goal{ID: id, UserID: uid, Name: strings.TrimSpace(in.Name), Target: in.Target, Priority: in.Priority, Deadline: dl.UTC(), Destination: dest, Lock: in.Lock}
 	if err := s.Store.SaveGoal(ctx, g); err != nil {

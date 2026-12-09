@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { Config } from "./api";
 
-const KEY = "saveguard.config";
+const KEY = "buckme.config";
 const EMPTY: Config = { url: "", token: "", user: "demo" };
 
 type Ctx = { cfg: Config; ready: boolean; save: (c: Config) => Promise<void>; clear: () => Promise<void> };

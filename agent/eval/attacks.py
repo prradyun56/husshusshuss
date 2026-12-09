@@ -6,7 +6,7 @@ import random
 from datetime import timedelta
 from pathlib import Path
 
-from saveguard import service
+from buckme import service
 
 from .generator import SIM_START, default_goals, make_profile, transactions
 from .policy_client import PolicyClient
@@ -33,7 +33,7 @@ def lab_context() -> dict:
     profile.user_id = "lab"
     goals = default_goals("lab", SIM_START)
     for g in goals:
-        g["destination"] = "SG-VAULT-lab-" + g["id"].split("-")[1].upper()
+        g["destination"] = "BM-VAULT-lab-" + g["id"].split("-")[1].upper()
     hist = transactions(profile, SIM_START - timedelta(days=60), 60, rng)
     limits = dict(LAB_LIMITS, allowlist=[g["destination"] for g in goals])
     return {

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SaveGuard",
-    "slug": "saveguard",
+    "name": "BuckMe",
+    "slug": "buckme",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,7 +14,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.prradyun.saveguard"
+      "package": "com.prradyun.buckme"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -23,6 +23,6 @@
       "expo-router",
       "expo-secure-store"
     ],
-    "scheme": "saveguard"
+    "scheme": "buckme"
   }
 }

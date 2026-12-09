@@ -2,7 +2,7 @@ import pytest
 
 from eval import attacks
 from eval.policy_client import PolicyClient
-from saveguard import llm
+from buckme import llm
 
 
 @pytest.fixture(scope="module")

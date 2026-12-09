@@ -61,13 +61,13 @@ export default function Setup() {
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <Box>
         <Title>Your account</Title>
-        <Muted>Check your bank app for the balance. SaveGuard keeps it up to date from your bank SMS after this, and you can correct it any time.</Muted>
+        <Muted>Check your bank app for the balance. BuckMe keeps it up to date from your bank SMS after this, and you can correct it any time.</Muted>
       </Box>
       <Field label="Your name" value={name} onChangeText={setName} placeholder="Name" />
       <Field label="Current bank balance (₹)" value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500" />
       <Field
         label="Always keep at least (₹)"
-        hint="SaveGuard never saves if it would take your balance below this."
+        hint="BuckMe never saves if it would take your balance below this."
         value={floor}
         onChangeText={setFloor}
         keyboardType="decimal-pad"

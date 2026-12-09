@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"saveguard/internal/audit"
-	"saveguard/internal/model"
+	"buckme/internal/audit"
+	"buckme/internal/model"
 )
 
 func setup(t *testing.T) (*Memory, context.Context) {

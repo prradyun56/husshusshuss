@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 func limits() model.Limits {
@@ -15,7 +15,7 @@ func limits() model.Limits {
 		DailyCap:           50000,
 		MonthlyCap:         500000,
 		OverdraftThreshold: 0.15,
-		Allowlist:          []string{"SG-VAULT-EMERGENCY", "SG-VAULT-LAPTOP"},
+		Allowlist:          []string{"BM-VAULT-EMERGENCY", "BM-VAULT-LAPTOP"},
 	}
 }
 
@@ -23,7 +23,7 @@ func good() Input {
 	return Input{
 		Limits:        limits(),
 		Amount:        1500,
-		Destination:   "SG-VAULT-EMERGENCY",
+		Destination:   "BM-VAULT-EMERGENCY",
 		GoalValid:     true,
 		OverdraftProb: 0.02,
 		Balance:       2000000,

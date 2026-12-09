@@ -51,7 +51,7 @@ export default function Settings() {
       </Box>
       <Box>
         <Title>Sandbox only</Title>
-        <Muted>SaveGuard moves pretend money between pretend accounts. Your real bank is never touched.</Muted>
+        <Muted>BuckMe moves pretend money between pretend accounts. Your real bank is never touched.</Muted>
       </Box>
       <Button label="Forget this server" onPress={() => clear().then(() => setMsg(""))} />
     </ScrollView>

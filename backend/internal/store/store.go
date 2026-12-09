@@ -7,7 +7,7 @@ import (
 	"errors"
 	"time"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 var (

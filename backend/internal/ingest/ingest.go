@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 func ParseRupees(s string) (int64, error) {

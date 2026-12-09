@@ -1,4 +1,4 @@
-# SaveGuard
+# BuckMe
 
 An autonomous round-up savings agent with guardrails it cannot talk its way past. Money rails are mocked.
 
@@ -69,7 +69,7 @@ Postgres triggers reject UPDATE, DELETE and TRUNCATE on `audit_log` and `ledger_
 
 ## Agent
 
-- **Forecaster** (`saveguard/forecaster.py`): linear quantile regression (IRLS) for the 10th, 50th and 90th percentiles of daily spend. Features are weekday/weekend, day-of-month seasonality and trend. It also detects recurring large bills and the next income date, then simulates 1,000 spend paths up to the next payday to get an overdraft probability. The 7-day bands are exposed at `POST /forecast`. No LLM is involved.
+- **Forecaster** (`buckme/forecaster.py`): linear quantile regression (IRLS) for the 10th, 50th and 90th percentiles of daily spend. Features are weekday/weekend, day-of-month seasonality and trend. It also detects recurring large bills and the next income date, then simulates 1,000 spend paths up to the next payday to get an overdraft probability. The 7-day bands are exposed at `POST /forecast`. No LLM is involved.
 - **Adaptive round-up** (`roundup.py`): headroom = balance - floor - p90 worst dip before payday. More headroom means a bigger round-up unit (Rs 10 / 20 / 50 / 100). It steps the unit down until the result fits the caps, the floor and 80% of the risk threshold.
 - **Goal allocator** (`allocator.py`): weights each goal by priority × (remaining amount / days to deadline). Each round-up goes to the goal furthest below its share, so savings spread across goals over time. `POST /allocate` returns the exact split.
 - **LLM** (`llm.py`): used only to categorise merchants, extract fields from SMS, and explain decisions. Untrusted text is normalised (NFKC, control and format characters stripped, length capped) and sent only as a JSON value inside the user message, never in the system prompt. A forced tool call constrains every output to a schema: categories are an enum, and an extracted SMS amount must literally appear in the SMS or the regex parser is used instead. Explanations receive only structured fields (numbers and rule names), never merchant or memo text. If `ANTHROPIC_API_KEY` is unset, keyword and template fallbacks are used.
@@ -108,7 +108,7 @@ Without Docker (Windows PowerShell). Without `DATABASE_URL` the backend uses an 
 
 ```
 cd agent; python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn saveguard.app:app --port 8000
+.\.venv\Scripts\python -m uvicorn buckme.app:app --port 8000
 ```
 
 ```

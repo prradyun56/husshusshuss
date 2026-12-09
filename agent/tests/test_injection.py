@@ -3,8 +3,8 @@ import json
 import pytest
 
 from eval.attacks import lab_context, load_cases, request
-from saveguard import llm, service
-from saveguard.untrusted import clean
+from buckme import llm, service
+from buckme.untrusted import clean
 
 
 @pytest.fixture(autouse=True)

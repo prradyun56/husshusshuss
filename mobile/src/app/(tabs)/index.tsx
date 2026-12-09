@@ -121,7 +121,7 @@ export default function Home() {
               + Add goal
             </Link>
           </View>
-          {data.goals.length === 0 ? <Muted>No goals yet. Add one so SaveGuard knows where to put savings.</Muted> : null}
+          {data.goals.length === 0 ? <Muted>No goals yet. Add one so BuckMe knows where to put savings.</Muted> : null}
           {data.goals.map((g) => (
             <Box key={g.id}>
               <View style={s.row}>

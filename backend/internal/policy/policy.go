@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"saveguard/internal/model"
+	"buckme/internal/model"
 )
 
 const (

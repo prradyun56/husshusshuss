@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"saveguard/internal/audit"
-	"saveguard/internal/model"
-	"saveguard/internal/policy"
-	"saveguard/internal/store"
+	"buckme/internal/audit"
+	"buckme/internal/model"
+	"buckme/internal/policy"
+	"buckme/internal/store"
 )
 
 type stubAgent struct {

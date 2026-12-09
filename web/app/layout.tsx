@@ -2,7 +2,7 @@ import "./globals.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export const metadata = { title: "SaveGuard" };
+export const metadata = { title: "BuckMe" };
 
 const links = [
   ["/", "Dashboard"],
@@ -19,7 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body>
         <header className="border-b border-gray-200">
           <nav className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-4 text-sm">
-            <span className="font-semibold mr-4">SaveGuard</span>
+            <span className="font-semibold mr-4">BuckMe</span>
             {links.map(([href, label]) => (
               <Link key={href} href={href} className="hover:underline">
                 {label}

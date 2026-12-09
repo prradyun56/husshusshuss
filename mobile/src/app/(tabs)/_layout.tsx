@@ -9,7 +9,7 @@ const icon =
 export default function TabLayout() {
   return (
     <Tabs screenOptions={{ tabBarActiveTintColor: c.accent, headerTitleStyle: { fontWeight: "600" } }}>
-      <Tabs.Screen name="index" options={{ title: "SaveGuard", tabBarLabel: "Home", tabBarIcon: icon("⌂") }} />
+      <Tabs.Screen name="index" options={{ title: "BuckMe", tabBarLabel: "Home", tabBarIcon: icon("⌂") }} />
       <Tabs.Screen name="inbox" options={{ title: "Inbox", tabBarIcon: icon("✉") }} />
       <Tabs.Screen name="activity" options={{ title: "Activity", tabBarIcon: icon("≡") }} />
       <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: icon("⚙") }} />

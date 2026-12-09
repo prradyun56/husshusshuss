@@ -7,11 +7,11 @@ import (
 	"os"
 	"time"
 
-	"saveguard/internal/agentclient"
-	"saveguard/internal/api"
-	"saveguard/internal/engine"
-	"saveguard/internal/seed"
-	"saveguard/internal/store"
+	"buckme/internal/agentclient"
+	"buckme/internal/api"
+	"buckme/internal/engine"
+	"buckme/internal/seed"
+	"buckme/internal/store"
 )
 
 func env(k, def string) string {

@@ -1,4 +1,4 @@
-module saveguard
+module buckme
 
 go 1.25.0
 

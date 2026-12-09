@@ -8,10 +8,10 @@ import (
 	"math/rand"
 	"time"
 
-	"saveguard/internal/engine"
-	"saveguard/internal/ingest"
-	"saveguard/internal/model"
-	"saveguard/internal/store"
+	"buckme/internal/engine"
+	"buckme/internal/ingest"
+	"buckme/internal/model"
+	"buckme/internal/store"
 )
 
 const (
@@ -34,9 +34,9 @@ func DefaultLimits(allow []string) model.Limits {
 func goals(userID string, now time.Time) []model.Goal {
 	day := 24 * time.Hour
 	return []model.Goal{
-		{ID: userID + "-emergency", UserID: userID, Name: "Emergency fund", Target: 2000000, Priority: 1, Deadline: now.Add(150 * day), Destination: "SG-VAULT-" + userID + "-EMERGENCY"},
-		{ID: userID + "-laptop", UserID: userID, Name: "New laptop", Target: 6000000, Priority: 2, Deadline: now.Add(240 * day), Destination: "SG-VAULT-" + userID + "-LAPTOP"},
-		{ID: userID + "-trip", UserID: userID, Name: "Goa trip", Target: 1500000, Priority: 3, Deadline: now.Add(75 * day), Destination: "SG-VAULT-" + userID + "-TRIP"},
+		{ID: userID + "-emergency", UserID: userID, Name: "Emergency fund", Target: 2000000, Priority: 1, Deadline: now.Add(150 * day), Destination: "BM-VAULT-" + userID + "-EMERGENCY"},
+		{ID: userID + "-laptop", UserID: userID, Name: "New laptop", Target: 6000000, Priority: 2, Deadline: now.Add(240 * day), Destination: "BM-VAULT-" + userID + "-LAPTOP"},
+		{ID: userID + "-trip", UserID: userID, Name: "Goa trip", Target: 1500000, Priority: 3, Deadline: now.Add(75 * day), Destination: "BM-VAULT-" + userID + "-TRIP"},
 	}
 }
 

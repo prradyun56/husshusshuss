@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"saveguard/internal/model"
-	"saveguard/internal/policy"
-	"saveguard/internal/store"
+	"buckme/internal/model"
+	"buckme/internal/policy"
+	"buckme/internal/store"
 )
 
 type TxnView struct {
