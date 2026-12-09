@@ -127,7 +127,13 @@ type Transfer struct {
 	ProposalID     string    `json:"proposal_id"`
 	Amount         int64     `json:"amount"`
 	Time           time.Time `json:"time"`
+	Kind           string    `json:"kind"`
 }
+
+const (
+	TransferSave     = "save"
+	TransferWithdraw = "withdraw"
+)
 
 type LedgerEntry struct {
 	ID         int64     `json:"id"`

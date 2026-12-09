@@ -247,12 +247,37 @@ func (m *Memory) ExecuteTransfer(_ context.Context, t model.Transfer) (model.Tra
 	return t, true, nil
 }
 
+func (m *Memory) Withdraw(_ context.Context, t model.Transfer) (model.Transfer, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if existing, ok := m.transfers[t.IdempotencyKey]; ok {
+		return existing, false, nil
+	}
+	g, ok := m.goals[t.GoalID]
+	if !ok || g.UserID != t.UserID {
+		return model.Transfer{}, false, ErrNotFound
+	}
+	if t.Amount <= 0 || t.Amount > g.Saved {
+		return model.Transfer{}, false, ErrInsufficient
+	}
+	t.Kind = model.TransferWithdraw
+	m.transfers[t.IdempotencyKey] = t
+	next := int64(len(m.ledger)) + 1
+	m.ledger = append(m.ledger,
+		model.LedgerEntry{ID: next, TransferID: t.ID, Account: model.GoalAccount(t.GoalID), Amount: -t.Amount, Time: t.Time},
+		model.LedgerEntry{ID: next + 1, TransferID: t.ID, Account: model.CheckingAccount(t.UserID), Amount: t.Amount, Time: t.Time},
+	)
+	g.Saved -= t.Amount
+	m.goals[g.ID] = g
+	return t, true, nil
+}
+
 func (m *Memory) SavedBetween(_ context.Context, userID string, from, to time.Time) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var sum int64
 	for _, t := range m.transfers {
-		if t.UserID == userID && !t.Time.Before(from) && t.Time.Before(to) {
+		if t.UserID == userID && t.Kind != model.TransferWithdraw && !t.Time.Before(from) && t.Time.Before(to) {
 			sum += t.Amount
 		}
 	}

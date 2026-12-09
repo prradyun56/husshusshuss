@@ -75,6 +75,7 @@ create table if not exists transfers (
 	amount bigint not null check (amount > 0),
 	ts timestamptz not null
 );
+alter table transfers add column if not exists kind text not null default 'save';
 create table if not exists ledger_entries (
 	id bigserial primary key,
 	transfer_id text not null references transfers(id),
@@ -404,9 +405,49 @@ func (p *Postgres) ExecuteTransfer(ctx context.Context, t model.Transfer) (model
 	return t, true, tx.Commit(ctx)
 }
 
+func (p *Postgres) Withdraw(ctx context.Context, t model.Transfer) (model.Transfer, bool, error) {
+	tx, err := p.db.Begin(ctx)
+	if err != nil {
+		return t, false, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `select id from users where id = $1 for update`, t.UserID); err != nil {
+		return t, false, err
+	}
+	var existing model.Transfer
+	err = tx.QueryRow(ctx, `select id, idempotency_key, user_id, goal_id, proposal_id, amount, ts, kind from transfers where idempotency_key = $1`, t.IdempotencyKey).
+		Scan(&existing.ID, &existing.IdempotencyKey, &existing.UserID, &existing.GoalID, &existing.ProposalID, &existing.Amount, &existing.Time, &existing.Kind)
+	if err == nil {
+		return existing, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return t, false, err
+	}
+	var saved int64
+	if err := tx.QueryRow(ctx, `select saved from goals where id = $1 and user_id = $2 for update`, t.GoalID, t.UserID).Scan(&saved); err != nil {
+		return t, false, notFound(err)
+	}
+	if t.Amount <= 0 || t.Amount > saved {
+		return t, false, ErrInsufficient
+	}
+	t.Kind = model.TransferWithdraw
+	if _, err := tx.Exec(ctx, `update goals set saved = saved - $3 where id = $1 and user_id = $2`, t.GoalID, t.UserID, t.Amount); err != nil {
+		return t, false, err
+	}
+	if _, err := tx.Exec(ctx, `insert into transfers (id, idempotency_key, user_id, goal_id, proposal_id, amount, ts, kind) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		t.ID, t.IdempotencyKey, t.UserID, t.GoalID, t.ProposalID, t.Amount, t.Time, t.Kind); err != nil {
+		return t, false, err
+	}
+	if _, err := tx.Exec(ctx, `insert into ledger_entries (transfer_id, account, amount, ts) values ($1, $2, $3, $5), ($1, $4, $6, $5)`,
+		t.ID, model.GoalAccount(t.GoalID), -t.Amount, model.CheckingAccount(t.UserID), t.Time, t.Amount); err != nil {
+		return t, false, err
+	}
+	return t, true, tx.Commit(ctx)
+}
+
 func (p *Postgres) SavedBetween(ctx context.Context, userID string, from, to time.Time) (int64, error) {
 	var sum int64
-	err := p.db.QueryRow(ctx, `select coalesce(sum(amount), 0) from transfers where user_id = $1 and ts >= $2 and ts < $3`, userID, from, to).Scan(&sum)
+	err := p.db.QueryRow(ctx, `select coalesce(sum(amount), 0) from transfers where user_id = $1 and kind = 'save' and ts >= $2 and ts < $3`, userID, from, to).Scan(&sum)
 	return sum, err
 }
 

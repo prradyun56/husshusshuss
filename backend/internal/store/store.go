@@ -30,6 +30,7 @@ type Store interface {
 	GetProposal(ctx context.Context, id string) (model.Proposal, error)
 	ListProposals(ctx context.Context, userID, status string, limit int) ([]model.Proposal, error)
 	ExecuteTransfer(ctx context.Context, t model.Transfer) (model.Transfer, bool, error)
+	Withdraw(ctx context.Context, t model.Transfer) (model.Transfer, bool, error)
 	SavedBetween(ctx context.Context, userID string, from, to time.Time) (int64, error)
 	ListLedger(ctx context.Context, userID string, limit int) ([]model.LedgerEntry, error)
 	AppendAudit(ctx context.Context, e model.AuditEntry) (model.AuditEntry, error)

@@ -235,6 +235,7 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 		_, _, err := e.Store.ExecuteTransfer(ctx, model.Transfer{
 			ID:             store.NewID("tr"),
 			IdempotencyKey: "txn:" + p.TxnID,
+			Kind:           model.TransferSave,
 			UserID:         p.UserID,
 			GoalID:         p.GoalID,
 			ProposalID:     p.ID,

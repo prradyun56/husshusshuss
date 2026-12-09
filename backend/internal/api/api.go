@@ -51,6 +51,7 @@ func (s *Server) Router() http.Handler {
 			r.Post("/goals", s.saveGoal)
 			r.Put("/goals/{gid}", s.saveGoal)
 			r.Delete("/goals/{gid}", s.deleteGoal)
+			r.Post("/goals/{gid}/withdraw", s.withdraw)
 			r.Get("/transactions", s.listTransactions)
 			r.Post("/transactions", s.postTransaction)
 			r.Post("/import/csv", s.importCSV)
@@ -202,7 +203,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		"goals":       views,
 		"saved_today": today,
 		"saved_month": month,
-		"saved_total": total,
+		"saved_total": model.SetAside(goals),
+		"saved_ever":  total,
 		"counts":      counts,
 	})
 }
@@ -304,6 +306,85 @@ func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, g)
+}
+
+func (s *Server) withdraw(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid, gid := chi.URLParam(r, "uid"), chi.URLParam(r, "gid")
+	var in struct {
+		Amount    int64  `json:"amount"`
+		RequestID string `json:"request_id"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if len(in.RequestID) < 8 || len(in.RequestID) > 64 {
+		fail(w, badRequest("request_id must be 8-64 characters"))
+		return
+	}
+	goals, err := s.Store.ListGoals(ctx, uid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var goal model.Goal
+	found := false
+	for _, g := range goals {
+		if g.ID == gid {
+			goal, found = g, true
+		}
+	}
+	if !found {
+		fail(w, store.ErrNotFound)
+		return
+	}
+	now := time.Now().UTC()
+	rule, reason := "", ""
+	if open, note := goal.Unlocked(now); !open {
+		rule, reason = "goal_locked", goal.Name+" is "+note
+	} else if in.Amount <= 0 {
+		rule, reason = "amount_positive", "withdrawal must be above zero"
+	} else if in.Amount > goal.Saved {
+		rule, reason = "exceeds_saved", "only "+policy.Rupees(goal.Saved)+" is saved in "+goal.Name
+	}
+	audit := func(verdict, rule, reason string) error {
+		payload, _ := json.Marshal(map[string]any{"goal_id": gid, "amount": in.Amount, "request_id": in.RequestID})
+		_, err := s.Store.AppendAudit(ctx, model.AuditEntry{Time: now, UserID: uid, Event: "withdrawal", Verdict: verdict, Rule: rule, Reason: reason, Payload: string(payload)})
+		return err
+	}
+	if rule != "" {
+		if err := audit("rejected", rule, reason); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusConflict, map[string]string{"error": reason, "rule": rule})
+		return
+	}
+	t, created, err := s.Store.Withdraw(ctx, model.Transfer{
+		ID:             store.NewID("wd"),
+		IdempotencyKey: "withdraw:" + uid + ":" + in.RequestID,
+		UserID:         uid,
+		GoalID:         gid,
+		Amount:         in.Amount,
+		Time:           now,
+	})
+	if errors.Is(err, store.ErrInsufficient) {
+		_ = audit("rejected", "exceeds_saved", "not enough saved in "+goal.Name)
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "not enough saved in " + goal.Name, "rule": "exceeds_saved"})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if created {
+		if err := audit("executed", "all_passed", policy.Rupees(in.Amount)+" withdrawn from "+goal.Name+" back to free balance"); err != nil {
+			fail(w, err)
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]any{"transfer": t, "created": created})
 }
 
 func (s *Server) setBalance(w http.ResponseWriter, r *http.Request) {

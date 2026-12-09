@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"buckme/internal/model"
 	"buckme/internal/store"
@@ -105,4 +106,63 @@ func slicesHas(s []string, v string) bool {
 		}
 	}
 	return false
+}
+
+func TestWithdrawRespectsLocks(t *testing.T) {
+	s, h := newTestServer(t)
+	ctx := context.Background()
+	do(t, h, "PUT", "/api/users/me", profile)
+	mk := func(body string) model.Goal {
+		rec := do(t, h, "POST", "/api/users/me/goals", body)
+		var g model.Goal
+		_ = json.Unmarshal(rec.Body.Bytes(), &g)
+		return g
+	}
+	flex := mk(`{"name":"Flex","target":100000,"priority":1,"deadline":"2027-06-01","lock":"flexible"}`)
+	locked := mk(`{"name":"PS5","target":100000,"priority":1,"deadline":"2099-06-01","lock":"until_deadline"}`)
+	for i, g := range []model.Goal{flex, locked} {
+		if _, _, err := s.Store.ExecuteTransfer(ctx, model.Transfer{ID: "s" + g.ID, IdempotencyKey: "k" + g.ID, UserID: "me", GoalID: g.ID, Amount: 5000 + int64(i), Time: time.Now(), Kind: model.TransferSave}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rec := do(t, h, "POST", "/api/users/me/goals/"+locked.ID+"/withdraw", `{"amount":1000,"request_id":"req-locked-1"}`); rec.Code != 409 || !strings.Contains(rec.Body.String(), "goal_locked") {
+		t.Fatalf("locked goal withdraw: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "POST", "/api/users/me/goals/"+flex.ID+"/withdraw", `{"amount":9999,"request_id":"req-too-much"}`); rec.Code != 409 {
+		t.Fatalf("over-withdraw: %d", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/users/me/goals/"+flex.ID+"/withdraw", `{"amount":2000,"request_id":"short"}`); rec.Code != 400 {
+		t.Fatalf("missing request id: %d", rec.Code)
+	}
+	for i := 0; i < 2; i++ {
+		if rec := do(t, h, "POST", "/api/users/me/goals/"+flex.ID+"/withdraw", `{"amount":2000,"request_id":"req-flex-1"}`); rec.Code != 200 {
+			t.Fatalf("flex withdraw %d: %d %s", i, rec.Code, rec.Body)
+		}
+	}
+	goals, _ := s.Store.ListGoals(ctx, "me")
+	for _, g := range goals {
+		if g.ID == flex.ID && g.Saved != 3000 {
+			t.Fatalf("double tap withdrew twice: saved %d", g.Saved)
+		}
+		if g.ID == locked.ID && g.Saved != 5001 {
+			t.Fatalf("locked goal changed: %d", g.Saved)
+		}
+	}
+	saved, _ := s.Store.SavedBetween(ctx, "me", time.Unix(0, 0), time.Now().Add(time.Hour))
+	if saved != 10001 {
+		t.Fatalf("withdrawals must not count toward saving caps: %d", saved)
+	}
+	log, _ := s.Store.ListAudit(ctx)
+	var rejected, executed int
+	for _, e := range log {
+		if e.Event == "withdrawal" && e.Verdict == "rejected" {
+			rejected++
+		}
+		if e.Event == "withdrawal" && e.Verdict == "executed" {
+			executed++
+		}
+	}
+	if rejected != 2 || executed != 1 {
+		t.Fatalf("audit rejected=%d executed=%d", rejected, executed)
+	}
 }
