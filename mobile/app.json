@@ -24,6 +24,17 @@
       "expo-secure-store",
       "@react-native-community/datetimepicker"
     ],
-    "scheme": "buckme"
+    "scheme": "buckme",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b940f692-b779-4316-9670-a6c1426979e1"
+      }
+    },
+    "owner": "prradyun"
   }
 }
