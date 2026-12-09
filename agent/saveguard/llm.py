@@ -147,8 +147,22 @@ SMS_TOOL = {
 AMOUNT_RE = re.compile(r"(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", re.IGNORECASE)
 DEBIT_RE = re.compile(r"\b(debited|spent|paid|sent|withdrawn)\b", re.IGNORECASE)
 CREDIT_RE = re.compile(r"\b(credited|received|deposited)\b", re.IGNORECASE)
-MERCHANT_RE = re.compile(r"\b(?:to|at|from)\s+([A-Za-z0-9&.' -]{2,40}?)(?=\s+(?:on|via|ref|upi|avl|bal)\b|[.,;]|$)", re.IGNORECASE)
-REF_RE = re.compile(r"\b(?:ref(?:\s*no)?|upi\s*ref|txn\s*id)[:.\s#]*([A-Za-z0-9]{6,20})", re.IGNORECASE)
+PARTY_RE = re.compile(
+    r"\b(to|at|from)\s+(?:vpa\s+)?([A-Za-z0-9*&.@' _-]{2,40}?)(?=\s+(?:on|via|ref|upi|avl|bal|a/c)\b|\s*[(,;]|\.\s|\.$|$)",
+    re.IGNORECASE,
+)
+REF_RE = re.compile(r"\b(?:ref(?:\s*no)?|upi(?:\s*ref(?:\s*no)?)?|txn\s*id)[:.\s#]*((?=[A-Za-z]*\d)[A-Za-z0-9]{6,20})", re.IGNORECASE)
+OWN_ACCOUNT_RE = re.compile(r"\bbank\b|\ba/c\b|\bxx\d+", re.IGNORECASE)
+
+
+def counterparty(text: str, direction: str) -> str:
+    want = ("from",) if direction == "credit" else ("to", "at")
+    found = [(m.group(1).lower(), m.group(2).strip()) for m in PARTY_RE.finditer(text)]
+    found = [(k, v) for k, v in found if v and not OWN_ACCOUNT_RE.search(v)]
+    for k, v in found:
+        if k in want:
+            return v
+    return found[0][1] if found else ""
 
 
 def to_paise(text: str) -> int:
@@ -164,12 +178,12 @@ def regex_sms(text: str) -> dict:
     t = clean(text, 1000)
     amounts = AMOUNT_RE.findall(t)
     direction = "credit" if CREDIT_RE.search(t) and not DEBIT_RE.search(t) else "debit"
-    merchant = MERCHANT_RE.search(t)
+    merchant = counterparty(t, direction)
     ref = REF_RE.search(t)
     return {
         "amount": to_paise(amounts[0]) if amounts else 0,
         "direction": direction,
-        "merchant": clean(merchant.group(1), 60) if merchant else "Unknown",
+        "merchant": clean(merchant, 60) or "Unknown",
         "ref": ref.group(1) if ref else "",
         "method": "regex",
     }
