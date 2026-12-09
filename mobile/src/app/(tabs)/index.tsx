@@ -1,0 +1,103 @@
+import { Link } from "expo-router";
+import { useState } from "react";
+import { RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { call, Config, Dashboard, day, rs, userPath } from "@/lib/api";
+import { Bar, Box, Button, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
+import { useLoad } from "@/lib/useLoad";
+
+const load = (cfg: Config) => call<Dashboard>(cfg, userPath(cfg, "/dashboard"));
+
+export default function Home() {
+  const { data, error, loading, reload, cfg } = useLoad(load);
+  const [sms, setSms] = useState("");
+  const [smsMsg, setSmsMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (!cfg.url || !cfg.token) {
+    return (
+      <View style={[s.screen, s.content]}>
+        <Box>
+          <Title>Connect to your laptop</Title>
+          <Muted>Open Settings and enter the server address and access token.</Muted>
+          <Link href="/settings" style={{ color: "#1f5eff", marginTop: 6 }}>
+            Go to Settings
+          </Link>
+        </Box>
+      </View>
+    );
+  }
+
+  const sendSms = async () => {
+    setBusy(true);
+    setSmsMsg("");
+    try {
+      const r = await call<{ parsed: { amount: number; direction: string; merchant: string }; result: { status?: string } }>(
+        cfg,
+        userPath(cfg, "/sms"),
+        { method: "POST", body: JSON.stringify({ text: sms }) },
+      );
+      setSmsMsg(`${r.parsed.direction} ${rs(r.parsed.amount)} ${r.parsed.merchant} recorded`);
+      setSms("");
+      reload();
+    } catch (e: any) {
+      setSmsMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pending = data?.counts?.pending_approval || 0;
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {!data && !error ? <Loading /> : null}
+      {data ? (
+        <>
+          <Box>
+            <Muted>Bank balance (tracked)</Muted>
+            <Text style={s.big}>{rs(data.user.balance)}</Text>
+            <Muted>Kept above {rs(data.user.limits.min_balance)} at all times</Muted>
+          </Box>
+          <Box>
+            <Muted>Saved so far</Muted>
+            <Text style={s.big}>{rs(data.saved_total)}</Text>
+            <Muted>
+              Today {rs(data.saved_today)} · This month {rs(data.saved_month)}
+            </Muted>
+          </Box>
+          {pending > 0 ? (
+            <Box>
+              <Title>
+                {pending} saving{pending === 1 ? "" : "s"} waiting for you
+              </Title>
+              <Link href="/inbox" style={{ color: "#1f5eff" }}>
+                Open Inbox
+              </Link>
+            </Box>
+          ) : null}
+          <Title>Goals</Title>
+          {data.goals.map((g) => (
+            <Box key={g.id}>
+              <View style={s.row}>
+                <Text style={s.title}>{g.name}</Text>
+                <Muted>by {day(g.deadline)}</Muted>
+              </View>
+              <Bar value={g.target ? g.saved / g.target : 0} />
+              <Muted>
+                {rs(g.saved)} of {rs(g.target)}
+              </Muted>
+            </Box>
+          ))}
+          <Box>
+            <Title>Add a bank SMS</Title>
+            <Muted>Paste a debit or credit SMS. It updates your balance and may trigger a saving.</Muted>
+            <TextInput style={[s.input, { minHeight: 80, textAlignVertical: "top" }]} multiline value={sms} onChangeText={setSms} placeholder="Rs.250.00 debited from ..." />
+            <Button label={busy ? "Sending..." : "Send"} primary disabled={busy || !sms.trim()} onPress={sendSms} />
+            {smsMsg ? <Muted>{smsMsg}</Muted> : null}
+          </Box>
+        </>
+      ) : null}
+    </ScrollView>
+  );
+}
