@@ -70,6 +70,18 @@ func (m *Memory) UpdateProfile(_ context.Context, u model.User) error {
 	return nil
 }
 
+func (m *Memory) SetBalance(_ context.Context, userID string, balance int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[userID]
+	if !ok {
+		return ErrNotFound
+	}
+	u.Balance = balance
+	m.users[userID] = u
+	return nil
+}
+
 func (m *Memory) ListGoals(_ context.Context, userID string) ([]model.Goal, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -96,6 +108,9 @@ func (m *Memory) SaveGoal(_ context.Context, g model.Goal) error {
 			return ErrNotFound
 		}
 		g.Saved = cur.Saved
+	}
+	if g.Lock == "" {
+		g.Lock = model.LockFlexible
 	}
 	m.goals[g.ID] = g
 	return nil

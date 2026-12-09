@@ -29,6 +29,34 @@ type Goal struct {
 	Priority    int       `json:"priority"`
 	Deadline    time.Time `json:"deadline"`
 	Destination string    `json:"destination"`
+	Lock        string    `json:"lock"`
+}
+
+const (
+	LockFlexible = "flexible"
+	LockDeadline = "until_deadline"
+	LockTarget   = "until_target"
+)
+
+func ValidLock(l string) bool {
+	return l == LockFlexible || l == LockDeadline || l == LockTarget
+}
+
+func (g Goal) Unlocked(now time.Time) (bool, string) {
+	switch g.Lock {
+	case LockDeadline:
+		if !now.Before(g.Deadline) {
+			return true, "deadline reached, available any time"
+		}
+		return false, "locked until " + g.Deadline.Format("2 Jan 2006")
+	case LockTarget:
+		if g.Saved >= g.Target {
+			return true, "target reached, available any time"
+		}
+		return false, "locked until the target is reached"
+	default:
+		return true, "available any time"
+	}
 }
 
 const (

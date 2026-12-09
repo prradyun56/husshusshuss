@@ -19,6 +19,7 @@ type Store interface {
 	GetUser(ctx context.Context, id string) (model.User, error)
 	CreateUser(ctx context.Context, u model.User) error
 	UpdateProfile(ctx context.Context, u model.User) error
+	SetBalance(ctx context.Context, userID string, balance int64) error
 	ListGoals(ctx context.Context, userID string) ([]model.Goal, error)
 	SaveGoal(ctx context.Context, g model.Goal) error
 	DeleteGoal(ctx context.Context, userID, id string) error

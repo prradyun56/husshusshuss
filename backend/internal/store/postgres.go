@@ -32,6 +32,7 @@ create table if not exists goals (
 	deadline timestamptz not null,
 	destination text not null
 );
+alter table goals add column if not exists lock_rule text not null default 'flexible';
 create table if not exists transactions (
 	id text primary key,
 	user_id text not null references users(id),
@@ -179,8 +180,26 @@ func (p *Postgres) UpdateProfile(ctx context.Context, u model.User) error {
 	return nil
 }
 
+func lockOrDefault(l string) string {
+	if l == "" {
+		return model.LockFlexible
+	}
+	return l
+}
+
+func (p *Postgres) SetBalance(ctx context.Context, userID string, balance int64) error {
+	tag, err := p.db.Exec(ctx, `update users set balance = $2 where id = $1`, userID, balance)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (p *Postgres) ListGoals(ctx context.Context, userID string) ([]model.Goal, error) {
-	rows, err := p.db.Query(ctx, `select id, user_id, name, target, saved, priority, deadline, destination
+	rows, err := p.db.Query(ctx, `select id, user_id, name, target, saved, priority, deadline, destination, lock_rule
 		from goals where user_id = $1 order by priority, id`, userID)
 	if err != nil {
 		return nil, err
@@ -189,7 +208,7 @@ func (p *Postgres) ListGoals(ctx context.Context, userID string) ([]model.Goal, 
 	var out []model.Goal
 	for rows.Next() {
 		var g model.Goal
-		if err := rows.Scan(&g.ID, &g.UserID, &g.Name, &g.Target, &g.Saved, &g.Priority, &g.Deadline, &g.Destination); err != nil {
+		if err := rows.Scan(&g.ID, &g.UserID, &g.Name, &g.Target, &g.Saved, &g.Priority, &g.Deadline, &g.Destination, &g.Lock); err != nil {
 			return nil, err
 		}
 		out = append(out, g)
@@ -198,12 +217,12 @@ func (p *Postgres) ListGoals(ctx context.Context, userID string) ([]model.Goal, 
 }
 
 func (p *Postgres) SaveGoal(ctx context.Context, g model.Goal) error {
-	tag, err := p.db.Exec(ctx, `insert into goals (id, user_id, name, target, saved, priority, deadline, destination)
-		values ($1, $2, $3, $4, $5, $6, $7, $8)
+	tag, err := p.db.Exec(ctx, `insert into goals (id, user_id, name, target, saved, priority, deadline, destination, lock_rule)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		on conflict (id) do update set name = excluded.name, target = excluded.target, priority = excluded.priority,
-			deadline = excluded.deadline, destination = excluded.destination
+			deadline = excluded.deadline, destination = excluded.destination, lock_rule = excluded.lock_rule
 		where goals.user_id = excluded.user_id`,
-		g.ID, g.UserID, g.Name, g.Target, g.Saved, g.Priority, g.Deadline, g.Destination)
+		g.ID, g.UserID, g.Name, g.Target, g.Saved, g.Priority, g.Deadline, g.Destination, lockOrDefault(g.Lock))
 	if err != nil {
 		return err
 	}

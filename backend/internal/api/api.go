@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/", s.getUser)
 			r.Put("/", s.putUser)
 			r.Get("/dashboard", s.dashboard)
+			r.Post("/balance", s.setBalance)
 			r.Get("/goals", s.listGoals)
 			r.Post("/goals", s.saveGoal)
 			r.Put("/goals/{gid}", s.saveGoal)
@@ -188,14 +190,25 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	for _, p := range props {
 		counts[p.Status]++
 	}
+	views := make([]goalView, 0, len(goals))
+	for _, g := range goals {
+		ok, note := g.Unlocked(now)
+		views = append(views, goalView{Goal: g, Available: ok, UnlockNote: note})
+	}
 	writeJSON(w, 200, map[string]any{
 		"user":        u,
-		"goals":       nonNil(goals),
+		"goals":       views,
 		"saved_today": today,
 		"saved_month": month,
 		"saved_total": total,
 		"counts":      counts,
 	})
+}
+
+type goalView struct {
+	model.Goal
+	Available  bool   `json:"available"`
+	UnlockNote string `json:"unlock_note"`
 }
 
 func nonNil[T any](v []T) []T {
@@ -220,6 +233,7 @@ type goalIn struct {
 	Priority    int    `json:"priority"`
 	Deadline    string `json:"deadline"`
 	Destination string `json:"destination"`
+	Lock        string `json:"lock"`
 }
 
 func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) {
@@ -241,20 +255,91 @@ func (s *Server) saveGoal(w http.ResponseWriter, r *http.Request) {
 		fail(w, badRequest("goal needs a name, a positive target and priority 1-10"))
 		return
 	}
-	id := chi.URLParam(r, "gid")
-	if id == "" {
-		id = store.NewID("goal")
+	if in.Lock == "" {
+		in.Lock = model.LockFlexible
 	}
-	dest := strings.TrimSpace(in.Destination)
-	if dest == "" {
-		dest = "SG-VAULT-" + strings.ToUpper(id)
+	if !model.ValidLock(in.Lock) {
+		fail(w, badRequest("lock must be flexible, until_deadline or until_target"))
+		return
 	}
-	g := model.Goal{ID: id, UserID: uid, Name: strings.TrimSpace(in.Name), Target: in.Target, Priority: in.Priority, Deadline: dl.UTC(), Destination: dest}
-	if err := s.Store.SaveGoal(r.Context(), g); err != nil {
+	ctx := r.Context()
+	user, err := s.Store.GetUser(ctx, uid)
+	if err != nil {
 		fail(w, err)
 		return
 	}
+	id := chi.URLParam(r, "gid")
+	if id == "" {
+		id = store.NewID("goal")
+	} else {
+		goals, err := s.Store.ListGoals(ctx, uid)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for _, cur := range goals {
+			if cur.ID == id && cur.Saved > 0 && cur.Lock != in.Lock {
+				fail(w, badRequest("the lock can't change once money is saved in this goal"))
+				return
+			}
+		}
+	}
+	dest := strings.TrimSpace(in.Destination)
+	vault := dest == ""
+	if vault {
+		dest = "SG-VAULT-" + strings.ToUpper(id)
+	}
+	g := model.Goal{ID: id, UserID: uid, Name: strings.TrimSpace(in.Name), Target: in.Target, Priority: in.Priority, Deadline: dl.UTC(), Destination: dest, Lock: in.Lock}
+	if err := s.Store.SaveGoal(ctx, g); err != nil {
+		fail(w, err)
+		return
+	}
+	if vault && !slices.Contains(user.Limits.Allowlist, dest) {
+		user.Limits.Allowlist = append(user.Limits.Allowlist, dest)
+		if err := s.Store.UpdateProfile(ctx, user); err != nil {
+			fail(w, err)
+			return
+		}
+	}
 	writeJSON(w, 200, g)
+}
+
+func (s *Server) setBalance(w http.ResponseWriter, r *http.Request) {
+	uid := chi.URLParam(r, "uid")
+	var in struct {
+		Balance *int64 `json:"balance"`
+	}
+	if err := decode(r, &in); err != nil {
+		fail(w, err)
+		return
+	}
+	if in.Balance == nil || *in.Balance < 0 || *in.Balance > 1_000_000_000_00 {
+		fail(w, badRequest("balance must be between 0 and 1,000,000,000 rupees"))
+		return
+	}
+	ctx := r.Context()
+	before, err := s.Store.GetUser(ctx, uid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if err := s.Store.SetBalance(ctx, uid, *in.Balance); err != nil {
+		fail(w, err)
+		return
+	}
+	payload, _ := json.Marshal(map[string]int64{"from": before.Balance, "to": *in.Balance})
+	if _, err := s.Store.AppendAudit(ctx, model.AuditEntry{
+		Time:    time.Now().UTC(),
+		UserID:  uid,
+		Event:   "balance_set",
+		Verdict: "info",
+		Reason:  "balance corrected by user from " + policy.Rupees(before.Balance) + " to " + policy.Rupees(*in.Balance),
+		Payload: string(payload),
+	}); err != nil {
+		fail(w, err)
+		return
+	}
+	s.getUser(w, r)
 }
 
 func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
