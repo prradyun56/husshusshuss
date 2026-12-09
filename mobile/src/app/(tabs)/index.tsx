@@ -2,7 +2,8 @@ import { Link } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { call, Config, Dashboard, day, rs, userPath } from "@/lib/api";
-import { Bar, Box, Button, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
+import { toPaise } from "@/lib/form";
+import { Bar, Box, Button, c, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
 
 const load = (cfg: Config) => call<Dashboard>(cfg, userPath(cfg, "/dashboard"));
@@ -12,6 +13,9 @@ export default function Home() {
   const [sms, setSms] = useState("");
   const [smsMsg, setSmsMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editBal, setEditBal] = useState(false);
+  const [bal, setBal] = useState("");
+  const [balErr, setBalErr] = useState("");
 
   if (!cfg.url || !cfg.token) {
     return (
@@ -46,18 +50,53 @@ export default function Home() {
     }
   };
 
+  const saveBalance = async () => {
+    const v = toPaise(bal);
+    if (v === null) return setBalErr("Enter an amount like 12500 or 12500.50");
+    setBalErr("");
+    try {
+      await call(cfg, userPath(cfg, "/balance"), { method: "POST", body: JSON.stringify({ balance: v }) });
+      setEditBal(false);
+      setBal("");
+      reload();
+    } catch (e: any) {
+      setBalErr(e.message);
+    }
+  };
+
   const pending = data?.counts?.pending_approval || 0;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!data && !error ? <Loading /> : null}
+      {cfg.user === "demo" ? (
+        <Box>
+          <Title>You're looking at the demo account</Title>
+          <Muted>Set up your own account with your real balance and goals.</Muted>
+          <Link href="/setup" style={{ color: c.accent, marginTop: 4 }}>
+            Set up my account
+          </Link>
+        </Box>
+      ) : null}
       {data ? (
         <>
           <Box>
-            <Muted>Bank balance (tracked)</Muted>
+            <View style={s.row}>
+              <Muted>Bank balance (tracked)</Muted>
+              <Text style={{ color: c.accent }} onPress={() => setEditBal(!editBal)}>
+                {editBal ? "Cancel" : "Correct"}
+              </Text>
+            </View>
             <Text style={s.big}>{rs(data.user.balance)}</Text>
             <Muted>Kept above {rs(data.user.limits.min_balance)} at all times</Muted>
+            {editBal ? (
+              <View style={{ gap: 6, marginTop: 6 }}>
+                <TextInput style={s.input} value={bal} onChangeText={setBal} keyboardType="decimal-pad" placeholder="Balance from your bank app" />
+                <Button label="Save balance" primary onPress={saveBalance} />
+                {balErr ? <ErrorText>{balErr}</ErrorText> : null}
+              </View>
+            ) : null}
           </Box>
           <Box>
             <Muted>Saved so far</Muted>
@@ -76,7 +115,13 @@ export default function Home() {
               </Link>
             </Box>
           ) : null}
-          <Title>Goals</Title>
+          <View style={s.row}>
+            <Title>Goals</Title>
+            <Link href="/goal" style={{ color: c.accent }}>
+              + Add goal
+            </Link>
+          </View>
+          {data.goals.length === 0 ? <Muted>No goals yet. Add one so SaveGuard knows where to put savings.</Muted> : null}
           {data.goals.map((g) => (
             <Box key={g.id}>
               <View style={s.row}>
@@ -87,6 +132,12 @@ export default function Home() {
               <Muted>
                 {rs(g.saved)} of {rs(g.target)}
               </Muted>
+              {g.unlock_note ? (
+                <Text style={{ fontSize: 13, color: g.available ? c.good : c.warn }}>
+                  {g.available ? "Unlocked: " : "Locked: "}
+                  {g.unlock_note}
+                </Text>
+              ) : null}
             </Box>
           ))}
           <Box>

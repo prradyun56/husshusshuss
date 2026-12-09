@@ -18,6 +18,9 @@ export type Goal = {
   priority: number;
   deadline: string;
   destination: string;
+  lock?: string;
+  available?: boolean;
+  unlock_note?: string;
 };
 
 export type Transaction = {

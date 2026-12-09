@@ -23,9 +23,6 @@
       "expo-router",
       "expo-secure-store"
     ],
-    "scheme": "saveguard",
-    "experiments": {
-      "typedRoutes": true
-    }
+    "scheme": "saveguard"
   }
 }

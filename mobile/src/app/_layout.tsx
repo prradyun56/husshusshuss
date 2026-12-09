@@ -8,6 +8,8 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="setup" options={{ title: "Set up my account" }} />
+        <Stack.Screen name="goal" options={{ title: "New goal" }} />
       </Stack>
     </ConfigProvider>
   );
