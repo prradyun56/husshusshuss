@@ -8,6 +8,10 @@ CASES = [
         {"amount": 17300, "direction": "credit", "merchant": "*1111@ptyes", "ref": "300000000001"},
     ),
     (
+        "Debit Alert!\nRs.250.00 debited from HDFC Bank A/c XX1234 on 05-12-26 to VPA paytmqr2222@paytm (UPI 300000000003)",
+        {"amount": 25000, "direction": "debit", "merchant": "paytmqr2222@paytm", "ref": "300000000003"},
+    ),
+    (
         "Sent Rs.250.00\nFrom HDFC Bank A/c *1234\nTo SWIGGY\nOn 04/12/26\nRef 400000000002\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
         {"amount": 25000, "direction": "debit", "merchant": "SWIGGY", "ref": "400000000002"},
     ),
