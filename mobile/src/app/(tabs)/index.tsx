@@ -134,8 +134,8 @@ export default function Home() {
               </Muted>
               {g.unlock_note ? (
                 <Text style={{ fontSize: 13, color: g.available ? c.good : c.warn }}>
-                  {g.available ? "Unlocked: " : "Locked: "}
-                  {g.unlock_note}
+                  {g.available ? "🔓 " : "🔒 "}
+                  {g.unlock_note.charAt(0).toUpperCase() + g.unlock_note.slice(1)}
                 </Text>
               ) : null}
             </Box>

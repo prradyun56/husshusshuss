@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ScrollView, Text } from "react-native";
 import { call, Goal, userPath } from "@/lib/api";
 import { useConfig } from "@/lib/config";
-import { Choice, Field, toPaise } from "@/lib/form";
+import { Choice, DateField, Field, isoDay, toPaise } from "@/lib/form";
 import { Button, ErrorText, Muted, s } from "@/lib/ui";
 
 type Lock = "flexible" | "until_deadline" | "until_target";
@@ -12,7 +12,13 @@ type Priority = "1" | "2" | "3";
 function inMonths(n: number) {
   const d = new Date();
   d.setMonth(d.getMonth() + n);
-  return d.toISOString().slice(0, 10);
+  return d;
+}
+
+function tomorrow() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d;
 }
 
 export default function NewGoal() {
@@ -30,13 +36,12 @@ export default function NewGoal() {
     const t = toPaise(target);
     if (!name.trim()) return setErr("Give the goal a name");
     if (!t || t <= 0) return setErr("Enter a target amount, like 20000");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || isNaN(new Date(deadline).getTime())) return setErr("Date must look like 2027-06-01");
-    if (new Date(deadline).getTime() < Date.now()) return setErr("Pick a date in the future");
+    if (deadline.getTime() < Date.now()) return setErr("Pick a date in the future");
     setBusy(true);
     try {
       await call<Goal>(cfg, userPath(cfg, "/goals"), {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), target: t, deadline, priority: Number(priority), lock }),
+        body: JSON.stringify({ name: name.trim(), target: t, deadline: isoDay(deadline), priority: Number(priority), lock }),
       });
       router.replace("/");
     } catch (e: any) {
@@ -50,7 +55,7 @@ export default function NewGoal() {
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <Field label="What are you saving for?" value={name} onChangeText={setName} placeholder="Emergency fund" />
       <Field label="Target (₹)" value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="20000" />
-      <Field label="By when? (YYYY-MM-DD)" value={deadline} onChangeText={setDeadline} autoCapitalize="none" />
+      <DateField label="By when?" value={deadline} onChange={setDeadline} minimumDate={tomorrow()} />
       <Text style={s.text}>How important?</Text>
       <Choice<Priority>
         value={priority}

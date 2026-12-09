@@ -1,3 +1,4 @@
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Pressable, Text, TextInput, TextInputProps, View } from "react-native";
 import { c, Muted, s } from "./ui";
 
@@ -41,6 +42,31 @@ export function Choice<T extends string>({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+export function isoDay(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function DateField({ label, value, onChange, minimumDate }: { label: string; value: Date; onChange: (d: Date) => void; minimumDate?: Date }) {
+  const open = () =>
+    DateTimePickerAndroid.open({
+      value,
+      mode: "date",
+      minimumDate,
+      onValueChange: (_e, d) => d && onChange(d),
+      onDismiss: () => {},
+    });
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={s.text}>{label}</Text>
+      <Pressable onPress={open} style={[s.input, { paddingVertical: 12 }]}>
+        <Text style={s.text}>{value.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</Text>
+      </Pressable>
+      <Muted>Tap to pick a date</Muted>
     </View>
   );
 }
