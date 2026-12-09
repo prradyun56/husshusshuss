@@ -227,7 +227,13 @@ func (m *Memory) ExecuteTransfer(_ context.Context, t model.Transfer) (model.Tra
 	if !ok || g.UserID != t.UserID {
 		return model.Transfer{}, false, ErrNotFound
 	}
-	if t.Amount <= 0 || u.Balance < t.Amount {
+	var setAside int64
+	for _, og := range m.goals {
+		if og.UserID == t.UserID {
+			setAside += og.Saved
+		}
+	}
+	if t.Amount <= 0 || u.Balance-setAside < t.Amount {
 		return model.Transfer{}, false, ErrInsufficient
 	}
 	m.transfers[t.IdempotencyKey] = t
@@ -236,9 +242,7 @@ func (m *Memory) ExecuteTransfer(_ context.Context, t model.Transfer) (model.Tra
 		model.LedgerEntry{ID: next, TransferID: t.ID, Account: model.CheckingAccount(t.UserID), Amount: -t.Amount, Time: t.Time},
 		model.LedgerEntry{ID: next + 1, TransferID: t.ID, Account: model.GoalAccount(t.GoalID), Amount: t.Amount, Time: t.Time},
 	)
-	u.Balance -= t.Amount
 	g.Saved += t.Amount
-	m.users[u.ID] = u
 	m.goals[g.ID] = g
 	return t, true, nil
 }

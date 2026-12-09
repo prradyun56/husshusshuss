@@ -89,7 +89,9 @@ export default function Home() {
               </Text>
             </View>
             <Text style={s.big}>{rs(data.user.balance)}</Text>
-            <Muted>Kept above {rs(data.user.limits.min_balance)} at all times</Muted>
+            <Muted>Set aside for goals: {rs(data.set_aside ?? 0)}</Muted>
+            <Text style={s.title}>Free to spend: {rs(data.free ?? data.user.balance)}</Text>
+            <Muted>BuckMe only saves when free money stays above {rs(data.user.limits.min_balance)}</Muted>
             {editBal ? (
               <View style={{ gap: 6, marginTop: 6 }}>
                 <TextInput style={s.input} value={bal} onChangeText={setBal} keyboardType="decimal-pad" placeholder="Balance from your bank app" />

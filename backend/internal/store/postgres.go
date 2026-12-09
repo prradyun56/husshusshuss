@@ -379,7 +379,11 @@ func (p *Postgres) ExecuteTransfer(ctx context.Context, t model.Transfer) (model
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return t, false, err
 	}
-	if t.Amount <= 0 || balance < t.Amount {
+	var setAside int64
+	if err := tx.QueryRow(ctx, `select coalesce(sum(saved), 0) from goals where user_id = $1`, t.UserID).Scan(&setAside); err != nil {
+		return t, false, err
+	}
+	if t.Amount <= 0 || balance-setAside < t.Amount {
 		return t, false, ErrInsufficient
 	}
 	tag, err := tx.Exec(ctx, `update goals set saved = saved + $3 where id = $1 and user_id = $2`, t.GoalID, t.UserID, t.Amount)
@@ -395,9 +399,6 @@ func (p *Postgres) ExecuteTransfer(ctx context.Context, t model.Transfer) (model
 	}
 	if _, err := tx.Exec(ctx, `insert into ledger_entries (transfer_id, account, amount, ts) values ($1, $2, $3, $5), ($1, $4, $6, $5)`,
 		t.ID, model.CheckingAccount(t.UserID), -t.Amount, model.GoalAccount(t.GoalID), t.Time, t.Amount); err != nil {
-		return t, false, err
-	}
-	if _, err := tx.Exec(ctx, `update users set balance = balance - $2 where id = $1`, t.UserID, t.Amount); err != nil {
 		return t, false, err
 	}
 	return t, true, tx.Commit(ctx)

@@ -55,8 +55,12 @@ func TestApprovedSmallTransferExecutes(t *testing.T) {
 		t.Fatalf("status = %s (%s)", res.Proposal.Status, res.Proposal.PolicyReason)
 	}
 	u, _ := st.GetUser(context.Background(), "u")
-	if u.Balance != 1000000-14730-270 {
-		t.Fatalf("balance = %d", u.Balance)
+	if u.Balance != 1000000-14730 {
+		t.Fatalf("bank balance should only drop by the purchase, got %d", u.Balance)
+	}
+	goals, _ := st.ListGoals(context.Background(), "u")
+	if model.SetAside(goals) != 270 || model.FreeBalance(u.Balance, goals) != 1000000-14730-270 {
+		t.Fatalf("set aside = %d", model.SetAside(goals))
 	}
 }
 

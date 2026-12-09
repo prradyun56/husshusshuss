@@ -154,3 +154,15 @@ type AuditEntry struct {
 func CheckingAccount(userID string) string { return "user:" + userID + ":checking" }
 
 func GoalAccount(goalID string) string { return "goal:" + goalID }
+
+func SetAside(goals []Goal) int64 {
+	var total int64
+	for _, g := range goals {
+		total += g.Saved
+	}
+	return total
+}
+
+func FreeBalance(balance int64, goals []Goal) int64 {
+	return balance - SetAside(goals)
+}

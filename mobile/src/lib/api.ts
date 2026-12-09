@@ -52,6 +52,8 @@ export type Dashboard = {
   saved_today: number;
   saved_month: number;
   saved_total: number;
+  set_aside?: number;
+  free?: number;
   counts: Record<string, number>;
 };
 

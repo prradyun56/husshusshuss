@@ -197,6 +197,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"user":        u,
+		"set_aside":   model.SetAside(goals),
+		"free":        model.FreeBalance(u.Balance, goals),
 		"goals":       views,
 		"saved_today": today,
 		"saved_month": month,

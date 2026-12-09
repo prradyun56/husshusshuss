@@ -32,8 +32,16 @@ func TestTransferIsIdempotentAndBalanced(t *testing.T) {
 		t.Fatalf("replay should return original: %+v created=%v err=%v", got, created, err)
 	}
 	u, _ := m.GetUser(ctx, "u")
-	if u.Balance != 9300 {
-		t.Fatalf("balance = %d, want 9300", u.Balance)
+	if u.Balance != 10000 {
+		t.Fatalf("bank balance = %d, want 10000 (savings are set aside, not removed)", u.Balance)
+	}
+	goals, _ := m.ListGoals(ctx, "u")
+	if model.FreeBalance(u.Balance, goals) != 9300 {
+		t.Fatalf("free balance = %d, want 9300", model.FreeBalance(u.Balance, goals))
+	}
+	tr2 := model.Transfer{ID: "t3", IdempotencyKey: "txn:b", UserID: "u", GoalID: "g", Amount: 9301, Time: time.Now()}
+	if _, _, err := m.ExecuteTransfer(ctx, tr2); err != ErrInsufficient {
+		t.Fatalf("setting aside more than the free balance must fail, got %v", err)
 	}
 	entries, _ := m.ListLedger(ctx, "u", 0)
 	if len(entries) != 2 {

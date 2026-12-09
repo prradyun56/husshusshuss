@@ -147,6 +147,7 @@ func (e *Engine) propose(ctx context.Context, t *model.Transaction, mode string)
 	if err != nil {
 		return model.Proposal{}, err
 	}
+	u.Balance = model.FreeBalance(u.Balance, goals)
 	hist, err := e.Store.ListTransactions(ctx, t.UserID, t.Time.AddDate(0, 0, -90), 5000)
 	if err != nil {
 		return model.Proposal{}, err
@@ -308,6 +309,7 @@ func (e *Engine) Approve(ctx context.Context, id string) (model.Proposal, error)
 	if err != nil {
 		return p, err
 	}
+	u.Balance = model.FreeBalance(u.Balance, goals)
 	goal, goalOK := findGoal(goals, p.GoalID)
 	now := e.Now()
 	savedToday, savedMonth, err := e.savedState(ctx, u.ID, now)
