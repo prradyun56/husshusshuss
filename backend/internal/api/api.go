@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -458,7 +460,20 @@ func (s *Server) setBalance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
-	if err := s.Store.DeleteGoal(r.Context(), chi.URLParam(r, "uid"), chi.URLParam(r, "gid")); err != nil {
+	uid, gid := chi.URLParam(r, "uid"), chi.URLParam(r, "gid")
+	goals, err := s.Store.ListGoals(r.Context(), uid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for _, g := range goals {
+		// Deleting a goal with savings would skip its lock and leave the ledger holding money for a goal that is gone.
+		if g.ID == gid && g.Saved > 0 {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "withdraw the " + policy.Rupees(g.Saved) + " saved in " + g.Name + " before deleting it", "rule": "goal_has_savings"})
+			return
+		}
+	}
+	if err := s.Store.DeleteGoal(r.Context(), uid, gid); err != nil {
 		fail(w, err)
 		return
 	}
@@ -580,9 +595,11 @@ func (s *Server) postSMS(w http.ResponseWriter, r *http.Request) {
 		fail(w, badRequest("no amount found in SMS"))
 		return
 	}
-	ref := parsed.Ref
-	if ref != "" {
-		ref = "sms:" + ref
+	ref := "sms:" + parsed.Ref
+	if parsed.Ref == "" {
+		// No bank reference: fingerprint the text so a phone retry of the same SMS is not booked twice.
+		sum := sha256.Sum256([]byte(in.Text))
+		ref = "sms:h:" + hex.EncodeToString(sum[:8])
 	}
 	t := model.Transaction{UserID: chi.URLParam(r, "uid"), ExternalRef: ref, Amount: parsed.Amount, Direction: parsed.Direction, Merchant: parsed.Merchant, Memo: in.Text, Source: "sms"}
 	res, err := s.Engine.Ingest(r.Context(), t, engine.ModeNormal)
