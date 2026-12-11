@@ -76,6 +76,8 @@ create table if not exists transfers (
 	ts timestamptz not null
 );
 alter table transfers add column if not exists kind text not null default 'save';
+alter table transfers add column if not exists provider_ref text;
+alter table transfers add column if not exists provider_status text;
 create table if not exists ledger_entries (
 	id bigserial primary key,
 	transfer_id text not null references transfers(id),
@@ -443,6 +445,49 @@ func (p *Postgres) Withdraw(ctx context.Context, t model.Transfer) (model.Transf
 		return t, false, err
 	}
 	return t, true, tx.Commit(ctx)
+}
+
+const transferCols = `id, idempotency_key, user_id, goal_id, proposal_id, amount, ts, kind, coalesce(provider_ref, ''), coalesce(provider_status, '')`
+
+func scanTransfer(row pgx.Row) (model.Transfer, error) {
+	var t model.Transfer
+	err := row.Scan(&t.ID, &t.IdempotencyKey, &t.UserID, &t.GoalID, &t.ProposalID, &t.Amount, &t.Time, &t.Kind, &t.ProviderRef, &t.ProviderStatus)
+	return t, notFound(err)
+}
+
+func (p *Postgres) GetTransfer(ctx context.Context, userID, id string) (model.Transfer, error) {
+	return scanTransfer(p.db.QueryRow(ctx, `select `+transferCols+` from transfers where id = $1 and user_id = $2`, id, userID))
+}
+
+func (p *Postgres) ListTransfers(ctx context.Context, userID string, limit int) ([]model.Transfer, error) {
+	if limit <= 0 {
+		limit = 100000
+	}
+	rows, err := p.db.Query(ctx, `select `+transferCols+` from transfers where user_id = $1 order by ts desc limit $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.Transfer
+	for rows.Next() {
+		t, err := scanTransfer(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (p *Postgres) SetPayout(ctx context.Context, transferID, ref, status string) error {
+	tag, err := p.db.Exec(ctx, `update transfers set provider_ref = nullif($2, ''), provider_status = $3 where id = $1`, transferID, ref, status)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (p *Postgres) SavedBetween(ctx context.Context, userID string, from, to time.Time) (int64, error) {

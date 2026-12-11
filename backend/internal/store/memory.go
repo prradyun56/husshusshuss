@@ -272,6 +272,46 @@ func (m *Memory) Withdraw(_ context.Context, t model.Transfer) (model.Transfer, 
 	return t, true, nil
 }
 
+func (m *Memory) GetTransfer(_ context.Context, userID, id string) (model.Transfer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range m.transfers {
+		if t.ID == id && t.UserID == userID {
+			return t, nil
+		}
+	}
+	return model.Transfer{}, ErrNotFound
+}
+
+func (m *Memory) ListTransfers(_ context.Context, userID string, limit int) ([]model.Transfer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []model.Transfer
+	for _, t := range m.transfers {
+		if t.UserID == userID {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Time.After(out[j].Time) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (m *Memory) SetPayout(_ context.Context, transferID, ref, status string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, t := range m.transfers {
+		if t.ID == transferID {
+			t.ProviderRef, t.ProviderStatus = ref, status
+			m.transfers[k] = t
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
 func (m *Memory) SavedBetween(_ context.Context, userID string, from, to time.Time) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

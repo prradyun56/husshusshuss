@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"buckme/internal/agentclient"
+	"buckme/internal/engine"
 	"buckme/internal/model"
 	"buckme/internal/store"
 )
@@ -164,5 +167,57 @@ func TestWithdrawRespectsLocks(t *testing.T) {
 	}
 	if rejected != 2 || executed != 1 {
 		t.Fatalf("audit rejected=%d executed=%d", rejected, executed)
+	}
+}
+
+func TestGoalWithSavingsCannotBeDeleted(t *testing.T) {
+	s, h := newTestServer(t)
+	ctx := context.Background()
+	do(t, h, "PUT", "/api/users/me", profile)
+	rec := do(t, h, "POST", "/api/users/me/goals", `{"name":"PS5","target":100000,"priority":1,"deadline":"2099-06-01","lock":"until_deadline"}`)
+	var g model.Goal
+	_ = json.Unmarshal(rec.Body.Bytes(), &g)
+	if _, _, err := s.Store.ExecuteTransfer(ctx, model.Transfer{ID: "s1", IdempotencyKey: "k1", UserID: "me", GoalID: g.ID, Amount: 5000, Time: time.Now(), Kind: model.TransferSave}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := do(t, h, "DELETE", "/api/users/me/goals/"+g.ID, ""); rec.Code != 409 {
+		t.Fatalf("deleted a goal holding savings: %d", rec.Code)
+	}
+	empty := do(t, h, "POST", "/api/users/me/goals", `{"name":"Empty","target":100,"priority":1,"deadline":"2099-06-01"}`)
+	_ = json.Unmarshal(empty.Body.Bytes(), &g)
+	if rec := do(t, h, "DELETE", "/api/users/me/goals/"+g.ID, ""); rec.Code != 204 {
+		t.Fatalf("empty goal delete: %d", rec.Code)
+	}
+}
+
+type stubSMS struct{}
+
+func (stubSMS) ParseSMS(context.Context, string) (agentclient.SMSResult, error) {
+	return agentclient.SMSResult{Amount: 25000, Direction: model.Debit, Merchant: "ATM"}, nil
+}
+
+type downAgent struct{}
+
+func (downAgent) Propose(context.Context, engine.ProposeRequest) (engine.ProposeResponse, error) {
+	return engine.ProposeResponse{}, errors.New("down")
+}
+
+func (downAgent) Explain(context.Context, engine.ExplainRequest) (string, error) {
+	return "", errors.New("down")
+}
+
+func TestSMSWithoutRefIsBookedOnce(t *testing.T) {
+	st := store.NewMemory()
+	h := (&Server{Store: st, Engine: engine.New(st, downAgent{}), SMS: stubSMS{}}).Router()
+	do(t, h, "PUT", "/api/users/me", profile)
+	for i := 0; i < 2; i++ { // the phone retries after a timeout
+		if rec := do(t, h, "POST", "/api/users/me/sms", `{"text":"Rs 250 withdrawn at ATM"}`); rec.Code != 200 {
+			t.Fatalf("sms %d: %d %s", i, rec.Code, rec.Body)
+		}
+	}
+	do(t, h, "POST", "/api/users/me/sms", `{"text":"Rs 250 withdrawn at ATM on 10 Dec"}`)
+	u, _ := st.GetUser(context.Background(), "me")
+	if u.Balance != 2500000-2*25000 {
+		t.Fatalf("balance %d: retry double-booked or distinct SMS dropped", u.Balance)
 	}
 }

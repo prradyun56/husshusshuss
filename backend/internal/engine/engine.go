@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 	"time"
 
 	"buckme/internal/model"
+	"buckme/internal/payout"
 	"buckme/internal/policy"
 	"buckme/internal/store"
 )
@@ -64,10 +66,11 @@ type Agent interface {
 }
 
 type Engine struct {
-	Store store.Store
-	Agent Agent
-	Now   func() time.Time
-	mu    sync.Mutex
+	Store  store.Store
+	Agent  Agent
+	Payout payout.Provider // nil: no external payouts
+	Now    func() time.Time
+	mu     sync.Mutex
 }
 
 func New(s store.Store, a Agent) *Engine {
@@ -232,7 +235,7 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 		p.Status = model.StatusPendingApproval
 		event, verdict = "proposal_pending_approval", "approved_pending_user"
 	default:
-		_, _, err := e.Store.ExecuteTransfer(ctx, model.Transfer{
+		tr, created, err := e.Store.ExecuteTransfer(ctx, model.Transfer{
 			ID:             store.NewID("tr"),
 			IdempotencyKey: "txn:" + p.TxnID,
 			Kind:           model.TransferSave,
@@ -252,6 +255,12 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 			event, verdict = "proposal_executed", "approved"
 			if userApproved {
 				event = "user_approved_executed"
+			}
+			if created && e.Payout != nil {
+				// Ledger is committed; a payout problem is recorded on the transfer and must not undo the saving.
+				if _, err := payout.Sync(ctx, e.Store, e.Payout, tr, e.Now()); err != nil {
+					log.Printf("payout for %s: %v", tr.ID, err)
+				}
 			}
 		}
 	}

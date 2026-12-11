@@ -155,4 +155,4 @@ cd agent; .\.venv\Scripts\python -m eval.attacks
 
 - Money rails are mocked. A real version would sit behind UPI Autopay or a licensed payment aggregator.
 - The overdraft probability comes from the agent. The policy rejects malformed values, but a compromised agent could under-report risk; the caps, floor and allowlist are the hard protection.
-- The demo has no authentication; user ids are path parameters.
+- The demo has no authentication; user ids are path parameters. The no-auth listener (`ADDR`, default `127.0.0.1:8080`) and Docker's published ports only accept connections from this machine; reach it from a phone through the token-protected `PUBLIC_ADDR` listener.

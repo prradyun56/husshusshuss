@@ -10,6 +10,7 @@ import (
 	"buckme/internal/agentclient"
 	"buckme/internal/api"
 	"buckme/internal/engine"
+	"buckme/internal/payout"
 	"buckme/internal/seed"
 	"buckme/internal/store"
 )
@@ -37,13 +38,22 @@ func main() {
 	}
 	agentURL := env("AGENT_URL", "http://localhost:8000")
 	agent := agentclient.New(agentURL)
+	pay, err := payout.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	eng := engine.New(st, agent)
+	if pay != nil {
+		eng.Payout = pay
+		log.Print("payouts: razorpay test mode")
+	}
 	if env("SEED", "true") == "true" {
-		if err := seed.Run(ctx, st, eng, agent.Healthy); err != nil {
+		// The seed's own engine has no payouts: demo data must never reach Razorpay.
+		if err := seed.Run(ctx, st, engine.New(st, agent), agent.Healthy); err != nil {
 			log.Fatal(err)
 		}
 	}
-	srv := &api.Server{Store: st, Engine: eng, SMS: agent, AgentURL: agentURL}
+	srv := &api.Server{Store: st, Engine: eng, SMS: agent, AgentURL: agentURL, Payout: pay}
 	router := srv.Router()
 	if pub := os.Getenv("PUBLIC_ADDR"); pub != "" {
 		token := os.Getenv("API_TOKEN")
@@ -56,7 +66,7 @@ func main() {
 			log.Fatal(ps.ListenAndServe())
 		}()
 	}
-	addr := env("ADDR", ":8080")
+	addr := env("ADDR", "127.0.0.1:8080") // no auth on this listener: local machine only
 	log.Printf("listening on %s, agent at %s", addr, agentURL)
 	hs := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(hs.ListenAndServe())
