@@ -23,7 +23,7 @@ class SmsForwarderModule : Module() {
     }
 
     AsyncFunction("status") {
-      Forwarder.status(context)
+      Forwarder.status(context) + mapOf("notifications" to Notifier.allowed(context))
     }
 
     AsyncFunction("flush") {

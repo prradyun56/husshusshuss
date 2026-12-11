@@ -67,11 +67,12 @@ object Forwarder {
       var last = p.getString("last", "") ?: ""
       for (i in 0 until q.length()) {
         val body = q.getString(i)
-        val code = post(url, token, user, body)
+        val (code, reply) = post(url, token, user, body)
         when {
           code in 200..299 -> {
             sent++
             last = "sent at ${now()}"
+            Notifier.show(ctx, reply)
           }
           code == 400 || code == 422 -> last = "skipped one SMS the server could not read (${now()})"
           else -> {
@@ -90,23 +91,26 @@ object Forwarder {
 
   private fun now(): String = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
 
-  private fun post(base: String, token: String, user: String, body: String): Int {
+  private fun post(base: String, token: String, user: String, body: String): Pair<Int, String> {
     var conn: HttpURLConnection? = null
     return try {
       val path = base.trimEnd('/') + "/api/users/" + URLEncoder.encode(user, "UTF-8") + "/sms"
       conn = URL(path).openConnection() as HttpURLConnection
       conn.requestMethod = "POST"
       conn.connectTimeout = 15000
-      conn.readTimeout = 20000
+      // A free hosted server can take ~60 s to wake up.
+      conn.readTimeout = 75000
       conn.doOutput = true
       conn.setRequestProperty("Content-Type", "application/json")
       conn.setRequestProperty("Authorization", "Bearer $token")
       conn.setRequestProperty("ngrok-skip-browser-warning", "1")
       val payload = JSONObject().put("text", body).toString().toByteArray(Charsets.UTF_8)
       conn.outputStream.use { it.write(payload) }
-      conn.responseCode
+      val code = conn.responseCode
+      val reply = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText().take(20000) } else ""
+      Pair(code, reply)
     } catch (e: Exception) {
-      -1
+      Pair(-1, "")
     } finally {
       conn?.disconnect()
     }

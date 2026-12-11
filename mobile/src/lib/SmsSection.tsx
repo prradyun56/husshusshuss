@@ -32,6 +32,19 @@ export function SmsSection() {
 
   const fwd = SmsForwarder;
 
+  // Android 13+ asks separately before an app may show notifications.
+  const askNotifications = async () => {
+    if (Number(Platform.Version) >= 33) {
+      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS, {
+        title: "Saving alerts",
+        message: "BuckMe tells you when it saves money for you, or when a saving needs your OK.",
+        buttonPositive: "Allow",
+        buttonNegative: "Not now",
+      });
+    }
+    setSt(await fwd.status());
+  };
+
   const enable = async () => {
     setErr("");
     setBusy(true);
@@ -51,6 +64,7 @@ export function SmsSection() {
         );
       }
       setSt(await fwd.configure(cfg.url, cfg.token, cfg.user, true));
+      await askNotifications();
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -88,6 +102,14 @@ export function SmsSection() {
       <View style={{ gap: space.sm, marginTop: space.xs }}>
         {st?.enabled ? (
           <>
+            {st.notifications === false ? (
+              <>
+                <T v="caption" tone="muted">Alerts are off, so you only see savings when you open the app.</T>
+                <Button label="Turn on saving alerts" onPress={askNotifications} />
+              </>
+            ) : (
+              <T v="caption" tone="muted">Alerts on: you get a notification when BuckMe saves, or when a saving needs your OK.</T>
+            )}
             {st.pending > 0 ? <Button label={busy ? "Sending..." : "Send waiting SMS now"} kind="secondary" onPress={flush} disabled={busy} /> : null}
             <Button label="Turn off" kind="secondary" onPress={disable} />
           </>
