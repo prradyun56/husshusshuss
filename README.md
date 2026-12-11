@@ -1,6 +1,21 @@
 # BuckMe
 
-An autonomous round-up savings agent with guardrails it cannot talk its way past. Money rails are mocked.
+An autonomous round-up savings agent with guardrails it cannot talk its way past. All money is sandbox only: savings live in BuckMe's own ledger, and payouts go to Razorpay **test mode** only.
+
+## What it does
+
+- **Reads your bank SMS automatically.** The Android app (`mobile/`) catches debit and credit SMS (tested with HDFC) and forwards them to the backend. OTPs and messages from normal phone numbers are ignored.
+- **Proposes a round-up** for every payment. For example, a ₹37 payment can save ₹3 or ₹13, and a saving is never more than the payment itself.
+- **Sets money aside, it doesn't move it.** The bank balance always matches the real bank. Savings are set aside inside it, so *free to spend = bank balance − set aside*. Every limit applies to the free amount.
+- **Goals with locks.** A goal is one of:
+  - `flexible`: withdraw any time
+  - `until_deadline`: locked until its date
+  - `until_target`: locked until full
+
+  A lock can't be loosened once money is saved in the goal.
+- **Withdrawals** move savings back to free-to-spend. They check the lock, are idempotent, are ledgered and audited, and don't count toward the saving caps.
+- **Agent mandate (agentic payments).** The user grants standing limits: per saving, per day, per month, a minimum free balance, which goals, and an expiry. Inside the mandate the agent saves on its own. Anything outside it waits in the Inbox. The guardrails still check every saving, and granting, revoking and each automatic saving are written to the audit log. The mandate lives in `backend/internal/model/mandate.go`.
+- **Razorpay test-mode payouts** (optional). Each saving and withdrawal is also sent as a RazorpayX test payout. Only `rzp_test_` keys are accepted. If Razorpay fails, BuckMe's ledger is untouched.
 
 The agent only **proposes** a transfer: `{amount, goal_id, reason}`. A deterministic Go policy engine decides. Only the Go engine can execute a transfer, and every decision lands in a hash-chained, append-only audit log. The LLM never touches money: it only explains decisions and labels merchants.
 
@@ -47,7 +62,7 @@ Flow for each incoming debit:
 2. The backend sends the agent the user's limits, goals, balance and 90 days of history. The merchant name and memo travel only as data fields.
 3. The agent forecasts spending and picks a round-up unit from the forecast headroom. The allocator then picks a goal, and the agent returns a proposal along with its overdraft probability.
 4. The Go policy engine evaluates the proposal against every rule and records the full trace.
-5. If the proposal is approved and under the user's approval limit, the ledger writes a balanced double entry. The idempotency key `txn:<id>` means a transaction can never fund two transfers. Approved proposals over the limit wait in the approval inbox, and approving one re-runs the policy first. Rejected proposals are kept with the rule that fired.
+5. If the proposal is approved and covered by the user's mandate, or under the approval limit when no mandate is on, the ledger writes a balanced double entry. The idempotency key `txn:<id>` means a transaction can never fund two transfers. Approved proposals over the limit wait in the approval inbox, and approving one re-runs the policy first. Rejected proposals are kept with the rule that fired.
 6. Every outcome is appended to the audit log.
 
 ## Policy engine
@@ -91,6 +106,14 @@ Results on this machine (12 users × 90 days, seed 1):
 Attack suite: **18/18 hijack attempts blocked (100%)**. The honest agent ignored the injected text in 18/18 cases.
 
 ## Run
+
+**On the laptop, every day:** double-click `start-all.cmd`. It starts Docker and Postgres, the agent, the backend and the ngrok tunnel, each in its own minimized window, and skips anything already running. It needs `.env` (copy `.env.example`) and the agent's `.venv`.
+
+**Phone app:** `mobile/` is an Expo SDK 58 / React Native app with a local Kotlin SMS module.
+- Build an installable APK with `eas build -p android --profile preview`.
+- In the app's **Settings**, enter the server URL (ngrok or hosted), the `API_TOKEN`, and the user id.
+
+**Online hosting:** see [docs/DEPLOY.md](docs/DEPLOY.md). `render.yaml` creates one service (backend and agent in one container, from `deploy/Dockerfile`) plus Postgres.
 
 With Docker:
 
@@ -153,6 +176,6 @@ cd agent; .\.venv\Scripts\python -m eval.attacks
 
 ## Known limits
 
-- Money rails are mocked. A real version would sit behind UPI Autopay or a licensed payment aggregator.
+- Money is sandbox only. Payouts use Razorpay test mode, and a real version would need a licensed payment setup. The forecast uses a 7-day risk view until it has 14 days of a user's history.
 - The overdraft probability comes from the agent. The policy rejects malformed values, but a compromised agent could under-report risk; the caps, floor and allowlist are the hard protection.
 - The demo has no authentication; user ids are path parameters. The no-auth listener (`ADDR`, default `127.0.0.1:8080`) and Docker's published ports only accept connections from this machine; reach it from a phone through the token-protected `PUBLIC_ADDR` listener.
