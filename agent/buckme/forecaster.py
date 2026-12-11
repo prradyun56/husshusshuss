@@ -11,6 +11,9 @@ HORIZON = 7
 RISK_HORIZON = 35
 SIMS = 1000
 LARGE_DEBIT = 150000
+# Below this many days of history, income timing is unknown, so a month-long
+# projection would assume spending with no salary and always look like overdraft.
+SHORT_HISTORY_DAYS = 14
 
 
 def _features(days: list[date], origin: date) -> np.ndarray:
@@ -62,9 +65,11 @@ class Forecast:
     bills: list[dict]
     method: str
     total: dict = field(default_factory=dict)
+    risk_days: int = RISK_HORIZON
 
     def _net(self) -> np.ndarray:
-        return self.paths + self.scheduled - self.income
+        n = self.risk_days
+        return self.paths[:, :n] + self.scheduled[:n] - self.income[:n]
 
     def overdraft_prob(self, balance: float, transfer: float) -> float:
         start = balance - transfer
@@ -182,6 +187,9 @@ def forecast(history: list[dict], now, seed: int = 7) -> Forecast:
     else:
         preds = np.zeros((3, RISK_HORIZON))
         method = "no_history"
+    short = len(y) < SHORT_HISTORY_DAYS
+    if short and len(y) > 0:
+        method += "+short_history"
     p10, p50, p90 = preds
     rng = np.random.default_rng(seed)
     paths = np.cumsum(_sample(rng, p10, p50, p90), axis=1)
@@ -210,5 +218,6 @@ def forecast(history: list[dict], now, seed: int = 7) -> Forecast:
         expected_income=amount,
         bills=bills,
         method=method,
+        risk_days=HORIZON if short else RISK_HORIZON,
         total={"p10": float(np.quantile(week, 0.1)), "p50": float(np.quantile(week, 0.5)), "p90": float(np.quantile(week, 0.9))},
     )
