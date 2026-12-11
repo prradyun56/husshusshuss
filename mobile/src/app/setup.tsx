@@ -1,10 +1,9 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView } from "react-native";
 import { call, User } from "@/lib/api";
 import { useConfig } from "@/lib/config";
 import { Field, toPaise } from "@/lib/form";
-import { Box, Button, ErrorText, Muted, s, Title } from "@/lib/ui";
+import { Button, ErrorText, Screen, T } from "@/lib/ui";
 
 const MY_ID = "me";
 
@@ -58,11 +57,10 @@ export default function Setup() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <Box>
-        <Title>Your account</Title>
-        <Muted>Check your bank app for the balance. BuckMe keeps it up to date from your bank SMS after this, and you can correct it any time.</Muted>
-      </Box>
+    <Screen header={false}>
+      <T v="caption" tone="muted">
+        Check your bank app for the balance. BuckMe keeps it up to date from your bank SMS after this, and you can correct it any time.
+      </T>
       <Field label="Your name" value={name} onChangeText={setName} placeholder="Name" />
       <Field label="Current bank balance (₹)" value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500" />
       <Field
@@ -72,9 +70,11 @@ export default function Setup() {
         onChangeText={setFloor}
         keyboardType="decimal-pad"
       />
-      <Muted>Saving limits start at ₹200 per payment, ₹500 a day and ₹5,000 a month. Anything above ₹50 asks you first.</Muted>
-      <Button label={busy ? "Saving..." : "Create my account"} primary disabled={busy} onPress={submit} />
+      <T v="caption" tone="muted">
+        Saving limits start at ₹200 per payment, ₹500 a day and ₹5,000 a month. Anything above ₹50 asks you first.
+      </T>
+      <Button label={busy ? "Saving..." : "Create my account"} disabled={busy} onPress={submit} />
       {err ? <ErrorText>{err}</ErrorText> : null}
-    </ScrollView>
+    </Screen>
   );
 }

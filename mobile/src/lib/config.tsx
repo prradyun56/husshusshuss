@@ -1,8 +1,19 @@
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { Config } from "./api";
 
 const KEY = "buckme.config";
+
+// SecureStore has no web build; the browser preview keeps the config in localStorage instead.
+const store =
+  Platform.OS === "web"
+    ? {
+        getItemAsync: async (k: string) => globalThis.localStorage?.getItem(k) ?? null,
+        setItemAsync: async (k: string, v: string) => globalThis.localStorage?.setItem(k, v),
+        deleteItemAsync: async (k: string) => globalThis.localStorage?.removeItem(k),
+      }
+    : SecureStore;
 const EMPTY: Config = { url: "", token: "", user: "demo" };
 
 type Ctx = { cfg: Config; ready: boolean; save: (c: Config) => Promise<void>; clear: () => Promise<void> };
@@ -14,7 +25,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    SecureStore.getItemAsync(KEY)
+    store.getItemAsync(KEY)
       .then((raw) => {
         if (raw) setCfg({ ...EMPTY, ...JSON.parse(raw) });
       })
@@ -24,12 +35,12 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
   const save = useCallback(async (c: Config) => {
     const clean = { url: c.url.trim(), token: c.token.trim(), user: c.user.trim() || "demo" };
-    await SecureStore.setItemAsync(KEY, JSON.stringify(clean));
+    await store.setItemAsync(KEY, JSON.stringify(clean));
     setCfg(clean);
   }, []);
 
   const clear = useCallback(async () => {
-    await SecureStore.deleteItemAsync(KEY);
+    await store.deleteItemAsync(KEY);
     setCfg(EMPTY);
   }, []);
 

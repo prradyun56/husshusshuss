@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ScrollView, Text, TextInput } from "react-native";
-import { call, User } from "@/lib/api";
+import { View } from "react-native";
+import { call, rs, User, userPath } from "@/lib/api";
 import { useConfig } from "@/lib/config";
+import { Field, Input } from "@/lib/form";
 import { SmsSection } from "@/lib/SmsSection";
-import { Box, Button, ErrorText, Muted, s, Title } from "@/lib/ui";
+import { space } from "@/lib/theme";
+import { Button, ErrorText, Panel, Screen, T } from "@/lib/ui";
 
 export default function Settings() {
   const { cfg, ready } = useConfig();
@@ -37,25 +39,75 @@ function SettingsForm() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <Box>
-        <Title>Server</Title>
-        <Muted>The ngrok address from your laptop, like https://something.ngrok-free.dev</Muted>
-        <TextInput style={s.input} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://..." />
-        <Muted>Access token (API_TOKEN in the .env file on your laptop)</Muted>
-        <TextInput style={s.input} value={token} onChangeText={setToken} autoCapitalize="none" autoCorrect={false} secureTextEntry placeholder="token" />
-        <Muted>User id</Muted>
-        <TextInput style={s.input} value={user} onChangeText={setUser} autoCapitalize="none" autoCorrect={false} />
-        <Button label={busy ? "Checking..." : "Test and save"} primary disabled={busy || !url || !token} onPress={test} />
-        {msg ? <Text style={[s.text, { color: "#137a3a" }]}>{msg}</Text> : null}
+    <Screen>
+      <T v="title">Settings</T>
+      <Panel style={{ gap: space.lg }}>
+        <T v="heading">Server</T>
+        <Field
+          label="Address"
+          hint="The ngrok address from your laptop, like https://something.ngrok-free.dev"
+          value={url}
+          onChangeText={setUrl}
+          autoCapitalize="none"
+          keyboardType="url"
+          placeholder="https://..."
+        />
+        <Field label="Access token" hint="API_TOKEN in the .env file on your laptop" value={token} onChangeText={setToken} autoCapitalize="none" secureTextEntry placeholder="token" />
+        <Field label="User id" value={user} onChangeText={setUser} autoCapitalize="none" />
+        <Button label={busy ? "Checking..." : "Test and save"} disabled={busy || !url || !token} onPress={test} />
+        {msg ? <T v="caption">{msg}</T> : null}
         {err ? <ErrorText>{err}</ErrorText> : null}
-      </Box>
+      </Panel>
       <SmsSection />
-      <Box>
-        <Title>Sandbox only</Title>
-        <Muted>BuckMe moves pretend money between pretend accounts. Your real bank is never touched.</Muted>
-      </Box>
-      <Button label="Forget this server" onPress={() => clear().then(() => setMsg(""))} />
-    </ScrollView>
+      {cfg.url && cfg.token ? <ManualSms /> : null}
+      <Panel>
+        <T v="heading">Sandbox only</T>
+        <T v="caption" tone="muted">
+          BuckMe moves pretend money between pretend accounts. Your real bank is never touched.
+        </T>
+      </Panel>
+      <Button label="Forget this server" kind="quiet" onPress={() => clear().then(() => setMsg(""))} />
+    </Screen>
+  );
+}
+
+function ManualSms() {
+  const { cfg } = useConfig();
+  const [sms, setSms] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const r = await call<{ parsed: { amount: number; direction: string; merchant: string } }>(cfg, userPath(cfg, "/sms"), {
+        method: "POST",
+        body: JSON.stringify({ text: sms }),
+      });
+      setMsg(`Recorded ${r.parsed.direction} of ${rs(r.parsed.amount)} at ${r.parsed.merchant}`);
+      setSms("");
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel>
+      <T v="heading">Add a bank SMS by hand</T>
+      <T v="caption" tone="muted">
+        Paste a debit or credit SMS. It updates your balance and may trigger a saving.
+      </T>
+      <View style={{ gap: space.sm }}>
+        <Input multiline value={sms} onChangeText={setSms} placeholder="Rs.250.00 debited from ..." accessibilityLabel="Bank SMS text" style={{ minHeight: 88, textAlignVertical: "top" }} />
+        <Button label={busy ? "Sending..." : "Send"} kind="secondary" disabled={busy || !sms.trim()} onPress={send} />
+      </View>
+      {msg ? <T v="caption">{msg}</T> : null}
+      {err ? <ErrorText>{err}</ErrorText> : null}
+    </Panel>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Linking, PermissionsAndroid, Platform, Text, View } from "react-native";
+import { Linking, PermissionsAndroid, Platform, View } from "react-native";
 import { ForwarderStatus, SmsForwarder } from "../../modules/sms-forwarder";
 import { useConfig } from "./config";
-import { Box, Button, c, ErrorText, Muted, s, Title } from "./ui";
+import { space } from "./theme";
+import { Button, Chip, ErrorText, Panel, T } from "./ui";
 
 export function SmsSection() {
   const { cfg } = useConfig();
@@ -22,10 +23,10 @@ export function SmsSection() {
 
   if (Platform.OS !== "android" || !SmsForwarder) {
     return (
-      <Box>
-        <Title>Read bank SMS automatically</Title>
-        <Muted>Available in the installed BuckMe app, not in Expo Go.</Muted>
-      </Box>
+      <Panel>
+        <T v="heading">Read bank SMS automatically</T>
+        <T v="caption" tone="muted">Available in the installed BuckMe app, not in Expo Go.</T>
+      </Panel>
     );
   }
 
@@ -71,35 +72,35 @@ export function SmsSection() {
   };
 
   return (
-    <Box>
-      <Title>Read bank SMS automatically</Title>
-      <Muted>
+    <Panel>
+      <T v="heading">Read bank SMS automatically</T>
+      <T v="caption" tone="muted">
         Only bank payment SMS (an amount with debited, credited, sent or received) go to your laptop. OTPs and messages from phone numbers never leave this phone.
-      </Muted>
-      <Text style={[s.text, { color: st?.enabled ? c.good : c.muted }]}>{st?.enabled ? "On" : "Off"}</Text>
+      </T>
+      <Chip label={st?.enabled ? "On" : "Off"} tone={st?.enabled ? "ink" : "neutral"} />
       {st?.enabled ? (
         <View style={{ gap: 4 }}>
-          <Muted>SMS sent so far: {st.forwarded}</Muted>
-          {st.pending > 0 ? <Muted>Waiting to send: {st.pending}</Muted> : null}
-          {st.last ? <Muted>Last: {st.last}</Muted> : null}
+          <T v="caption" tone="muted">SMS sent so far: {st.forwarded}</T>
+          {st.pending > 0 ? <T v="caption" tone="muted">Waiting to send: {st.pending}</T> : null}
+          {st.last ? <T v="caption" tone="muted">Last: {st.last}</T> : null}
         </View>
       ) : null}
-      <View style={{ gap: 8, marginTop: 6 }}>
+      <View style={{ gap: space.sm, marginTop: space.xs }}>
         {st?.enabled ? (
           <>
-            {st.pending > 0 ? <Button label={busy ? "Sending..." : "Send waiting SMS now"} onPress={flush} disabled={busy} /> : null}
-            <Button label="Turn off" onPress={disable} />
+            {st.pending > 0 ? <Button label={busy ? "Sending..." : "Send waiting SMS now"} kind="secondary" onPress={flush} disabled={busy} /> : null}
+            <Button label="Turn off" kind="secondary" onPress={disable} />
           </>
         ) : (
-          <Button label={busy ? "..." : "Turn on"} primary onPress={enable} disabled={busy} />
+          <Button label={busy ? "Turning on..." : "Turn on"} onPress={enable} disabled={busy} />
         )}
         {err ? (
           <>
             <ErrorText>{err}</ErrorText>
-            <Button label="Open app settings" onPress={() => Linking.openSettings()} />
+            <Button label="Open app settings" kind="secondary" onPress={() => Linking.openSettings()} />
           </>
         ) : null}
       </View>
-    </Box>
+    </Panel>
   );
 }

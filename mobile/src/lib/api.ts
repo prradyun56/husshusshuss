@@ -68,6 +68,8 @@ export type Dashboard = {
   transfers?: Transfer[];
 };
 
+export type LedgerEntry = { id: number; transfer_id: string; account: string; amount: number; time: string };
+
 export type Config = { url: string; token: string; user: string };
 
 export class ApiError extends Error {
@@ -112,7 +114,9 @@ export const userPath = (cfg: Config, rest = "") => `/users/${encodeURIComponent
 export function rs(paise: number): string {
   const neg = paise < 0;
   const v = Math.abs(paise) / 100;
-  const s = v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Whole rupees read cleaner without ".00"; keep paise when there are any.
+  const digits = Math.abs(paise) % 100 === 0 ? 0 : 2;
+  const s = v.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return `${neg ? "-" : ""}₹${s}`;
 }
 

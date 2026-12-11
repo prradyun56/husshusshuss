@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { call, Config, Proposal, rs, when } from "@/lib/api";
-import { Box, Button, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
+import { radius, space, useColors } from "@/lib/theme";
+import { Button, Empty, ErrorText, Panel, Screen, Skeleton, T } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
 
-const load = (cfg: Config) =>
-  call<Proposal[]>(cfg, `/users/${encodeURIComponent(cfg.user)}/proposals?status=pending_approval`);
+const load = (cfg: Config) => call<Proposal[]>(cfg, `/users/${encodeURIComponent(cfg.user)}/proposals?status=pending_approval`);
 
 export default function Inbox() {
+  const c = useColors();
   const { data, error, loading, reload, cfg } = useLoad(load);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -27,33 +28,46 @@ export default function Inbox() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+    <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.muted} />}>
+      <View style={{ gap: 4 }}>
+        <T v="title">Inbox</T>
+        <T v="caption" tone="muted">
+          Savings above your approval limit wait here for your OK.
+        </T>
+      </View>
       {error ? <ErrorText>{error}</ErrorText> : null}
-      {msg ? <Muted>{msg}</Muted> : null}
-      {!data && !error ? <Loading /> : null}
-      {data && data.length === 0 ? <Muted>Nothing waiting. Savings above your approval limit show up here.</Muted> : null}
+      {msg ? <T v="label">{msg}</T> : null}
+      {!data && !error ? (
+        <>
+          <Skeleton height={150} round={radius.panel} />
+          <Skeleton height={150} round={radius.panel} />
+        </>
+      ) : null}
+      {data && data.length === 0 ? <Empty title="All clear" body="Nothing is waiting. New savings above your limit show up here." /> : null}
       {data?.map((p) => (
-        <Box key={p.id}>
-          <View style={s.row}>
-            <Title>{rs(p.amount)}</Title>
-            <Muted>{when(p.created_at)}</Muted>
+        <Panel key={p.id}>
+          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
+            <T v="number">{rs(p.amount)}</T>
+            <T v="caption" tone="faint">
+              {when(p.created_at)}
+            </T>
           </View>
           {p.transaction ? (
-            <Muted>
-              After {p.transaction.direction} {rs(p.transaction.amount)} at {p.transaction.merchant}
-            </Muted>
+            <T v="caption" tone="muted">
+              After {p.transaction.direction} of {rs(p.transaction.amount)} at {p.transaction.merchant}
+            </T>
           ) : null}
-          <Text style={s.text}>{p.explanation || p.reason}</Text>
-          <View style={[s.row, { marginTop: 6 }]}>
+          <T>{p.explanation || p.reason}</T>
+          <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.xs }}>
             <View style={{ flex: 1 }}>
-              <Button label="Decline" disabled={!!busy} onPress={() => act(p.id, "decline")} />
+              <Button label="Decline" kind="secondary" disabled={!!busy} onPress={() => act(p.id, "decline")} />
             </View>
             <View style={{ flex: 1 }}>
-              <Button label={busy === p.id ? "..." : "Approve"} primary disabled={!!busy} onPress={() => act(p.id, "approve")} />
+              <Button label={busy === p.id ? "Saving..." : "Approve"} disabled={!!busy} onPress={() => act(p.id, "approve")} />
             </View>
           </View>
-        </Box>
+        </Panel>
       ))}
-    </ScrollView>
+    </Screen>
   );
 }
