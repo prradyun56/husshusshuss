@@ -10,7 +10,7 @@ The repo is ready for [Render](https://render.com):
 ## What you do (about 10 minutes)
 
 1. **Sign up** at render.com, using "Sign in with GitHub" for the account that owns this repo.
-2. In the dashboard: **New → Blueprint**. Pick this repo and the branch `dev-prradyun`. Render reads `render.yaml` and shows two things to create: `buckme` (web service) and `buckme-db` (database).
+2. In the dashboard: **New → Blueprint**. Pick this repo and the branch `main`. Render reads `render.yaml` and shows two things to create: `buckme` (web service) and `buckme-db` (database).
 3. Render asks for the values marked secret:
    - `ANTHROPIC_API_KEY`: the same one as in your laptop's `.env`, or leave it empty. Without it, BuckMe uses its built-in rules instead of the AI for parsing and explanations.
    - the `RAZORPAY_*` values: leave them empty to keep payouts off, or paste the RazorpayX **test** values.
@@ -28,7 +28,7 @@ The repo is ready for [Render](https://render.com):
 ## Things to know about the free plan
 - **It sleeps after 15 minutes without traffic.** The first request after that takes about 30–60 seconds while it wakes. SMS that arrive meanwhile wait on the phone and are sent automatically. Paid plans don't sleep.
 - **The free Postgres database expires after 30 days.** Upgrade it, or recreate it, before then.
-- Each push to `dev-prradyun` redeploys automatically.
+- Each push to `main` redeploys automatically. Work on your own branch and merge into `main` when it is ready to go live.
 
 ## Moving your laptop data instead of starting fresh (optional)
 Copy the **External Database URL** from the `buckme-db` page, then on the laptop run:

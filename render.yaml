@@ -7,7 +7,7 @@ services:
     dockerfilePath: ./deploy/Dockerfile
     dockerContext: .
     plan: free
-    branch: dev-prradyun
+    branch: main
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
