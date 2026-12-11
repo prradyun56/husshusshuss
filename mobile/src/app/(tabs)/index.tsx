@@ -108,6 +108,19 @@ export default function Home() {
               Today {rs(data.saved_today)} · This month {rs(data.saved_month)}
             </Muted>
           </Box>
+          <Box>
+            <View style={s.row}>
+              <Title>🤖 Agent mandate: {data.user.limits.mandate?.active ? "ON" : "OFF"}</Title>
+              <Link href="/mandate" style={{ color: c.accent }}>
+                {data.user.limits.mandate?.active ? "Change" : "Set up"}
+              </Link>
+            </View>
+            <Muted>
+              {data.user.limits.mandate?.active
+                ? `BuckMe saves on its own up to ${rs(data.user.limits.mandate.max_per_save)} per save, ${rs(data.user.limits.mandate.daily_max)} a day.`
+                : "Let BuckMe save on its own within limits you set. Otherwise it asks every time."}
+            </Muted>
+          </Box>
           {pending > 0 ? (
             <Box>
               <Title>

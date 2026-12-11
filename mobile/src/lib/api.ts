@@ -5,7 +5,18 @@ export type Limits = {
   monthly_cap: number;
   overdraft_threshold: number;
   approval_above: number;
+  mandate?: Mandate;
   allowlist: string[] | null;
+};
+
+export type Mandate = {
+  active: boolean;
+  max_per_save: number;
+  daily_max: number;
+  monthly_max: number;
+  min_free: number;
+  goals: string[] | null;
+  expires_at?: string;
 };
 
 export type User = { id: string; name: string; balance: number; limits: Limits; onboarded: boolean };

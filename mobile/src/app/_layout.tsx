@@ -10,6 +10,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="setup" options={{ title: "Set up my account" }} />
         <Stack.Screen name="goal" options={{ title: "New goal" }} />
+        <Stack.Screen name="mandate" options={{ title: "Agent mandate" }} />
       </Stack>
     </ConfigProvider>
   );
