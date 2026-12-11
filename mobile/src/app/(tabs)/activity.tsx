@@ -2,6 +2,7 @@ import { ArrowsClockwise } from "phosphor-react-native";
 import { FlatList, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { call, Config, Proposal, rs, userPath, when } from "@/lib/api";
+import { TAB_BAR_SPACE } from "@/lib/PillTabBar";
 import { radius, space, useColors } from "@/lib/theme";
 import { Chip, Empty, ErrorText, Press, Skeleton, T } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
@@ -35,7 +36,7 @@ export default function Activity() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: insets.top + space.lg, paddingBottom: space.xxl * 2 }}
+      contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: insets.top + space.lg, paddingBottom: TAB_BAR_SPACE + insets.bottom + space.lg }}
       data={data || []}
       keyExtractor={(p) => p.id}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.muted} />}

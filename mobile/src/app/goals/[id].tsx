@@ -1,19 +1,14 @@
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Lock, LockOpen } from "phosphor-react-native";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { RefreshControl, View } from "react-native";
 import { call, Config, Dashboard, day, LedgerEntry, rs, userPath, when } from "@/lib/api";
-import { Input, toPaise } from "@/lib/form";
 import { PillBar } from "@/lib/GoalRow";
 import { pace } from "@/lib/pace";
 import { Sphere } from "@/lib/Sphere";
 import { radius, space, useColors } from "@/lib/theme";
 import { Button, Chip, Divider, Empty, ErrorText, Panel, Screen, SectionHeader, Skeleton, T } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
-
-function requestId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 const short = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -30,14 +25,8 @@ export default function GoalDetail() {
     },
     [id],
   );
-  const { data, error, loading, reload, cfg } = useLoad(load);
+  const { data, error, loading, reload } = useLoad(load);
 
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [rid, setRid] = useState(requestId());
-  const [err, setErr] = useState("");
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const g = data?.goal;
 
@@ -49,35 +38,11 @@ export default function GoalDetail() {
     );
   }
 
-  const withdraw = async () => {
-    if (!g) return;
-    setErr("");
-    const v = toPaise(amount);
-    if (!v || v <= 0) return setErr("Enter an amount, like 50");
-    if (v > g.saved) return setErr(`Only ${rs(g.saved)} is saved here`);
-    setBusy(true);
-    try {
-      await call(cfg, userPath(cfg, `/goals/${encodeURIComponent(g.id)}/withdraw`), {
-        method: "POST",
-        body: JSON.stringify({ amount: v, request_id: rid }),
-      });
-      setMsg(`${rs(v)} is back in your free balance`);
-      setOpen(false);
-      setAmount("");
-      setRid(requestId());
-      reload();
-    } catch (e: any) {
-      setErr(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const p = g ? pace(data!.entries, g.target, g.saved, new Date(g.deadline), new Date()) : null;
   const progress = g && g.target ? g.saved / g.target : 0;
   const done = g ? g.saved >= g.target : false;
   const note = g?.unlock_note ? g.unlock_note.charAt(0).toUpperCase() + g.unlock_note.slice(1) : "";
-  const recent = data ? [...data.entries].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 8) : [];
+  const recent = data ? [...data.entries].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 8) : [];
 
   return (
     <Screen header={false} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.muted} />}>
@@ -144,30 +109,13 @@ export default function GoalDetail() {
                 {note}
               </T>
             ) : null}
-            {msg ? <T v="caption">{msg}</T> : null}
-            {g.available !== false && g.saved > 0 && !open ? (
-              <Button label="Withdraw" kind="secondary" onPress={() => { setOpen(true); setMsg(""); }} />
+            {g.available !== false && g.saved > 0 ? (
+              <Button
+                label="Withdraw"
+                kind="secondary"
+                onPress={() => router.push({ pathname: "/withdraw", params: { id: g.id, name: g.name, saved: String(g.saved) } })}
+              />
             ) : null}
-            {open ? (
-              <View style={{ gap: space.sm }}>
-                <T v="caption" tone="muted">
-                  Amount (₹)
-                </T>
-                <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={`Up to ${rs(g.saved)}`} />
-                <View style={{ flexDirection: "row", gap: space.sm }}>
-                  <View style={{ flex: 1 }}>
-                    <Button label="Cancel" kind="secondary" onPress={() => { setOpen(false); setErr(""); }} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button label={busy ? "Sending..." : "Withdraw"} disabled={busy} onPress={withdraw} />
-                  </View>
-                </View>
-                <T v="caption" tone="faint">
-                  Sandbox: the money becomes free to spend again in BuckMe. Nothing moves in your bank.
-                </T>
-              </View>
-            ) : null}
-            {err ? <ErrorText>{err}</ErrorText> : null}
           </Panel>
 
           <View style={{ gap: space.md }}>

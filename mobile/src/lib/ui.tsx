@@ -2,6 +2,7 @@ import { ReactNode, useEffect } from "react";
 import { Pressable, PressableProps, ScrollView, ScrollViewProps, StyleProp, Text, TextProps, TextStyle, View, ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_BAR_SPACE } from "./PillTabBar";
 import { Colors, font, radius, space, useColors } from "./theme";
 
 type Variant = "display" | "title" | "heading" | "body" | "label" | "caption" | "number";
@@ -35,7 +36,7 @@ export function Screen({ children, header, ...props }: ScrollViewProps & { child
       {...props}
       style={[{ flex: 1, backgroundColor: c.bg }, props.style]}
       contentContainerStyle={[
-        { paddingHorizontal: space.xl, paddingTop: header === false ? space.lg : insets.top + space.lg, paddingBottom: space.xxl * 2, gap: space.xl },
+        { paddingHorizontal: space.xl, paddingTop: header === false ? space.lg : insets.top + space.lg, paddingBottom: TAB_BAR_SPACE + insets.bottom + space.lg, gap: space.xl },
         props.contentContainerStyle,
       ]}
       keyboardShouldPersistTaps="handled"

@@ -26,7 +26,8 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="setup" options={{ title: "Your account" }} />
-          <Stack.Screen name="goal" options={{ title: "New goal", presentation: "modal" }} />
+          <Stack.Screen name="goal" options={{ title: "New goal", presentation: "modal", animation: "slide_from_bottom" }} />
+          <Stack.Screen name="withdraw" options={{ title: "Withdraw", presentation: "modal", animation: "slide_from_bottom" }} />
           <Stack.Screen name="goals/[id]" options={{ title: "" }} />
         </Stack>
       </ConfigProvider>
