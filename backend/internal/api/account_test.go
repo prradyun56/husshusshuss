@@ -221,3 +221,33 @@ func TestSMSWithoutRefIsBookedOnce(t *testing.T) {
 		t.Fatalf("balance %d: retry double-booked or distinct SMS dropped", u.Balance)
 	}
 }
+
+func TestMandateEndpointValidatesAuditsAndSurvivesProfileEdits(t *testing.T) {
+	s, h := newTestServer(t)
+	do(t, h, "PUT", "/api/users/me", profile)
+	if rec := do(t, h, "PUT", "/api/users/me/mandate", `{"active":true,"max_per_save":5000,"daily_max":1000,"monthly_max":9000,"min_free":0,"goals":[]}`); rec.Code != 400 {
+		t.Fatalf("per save above daily must be refused: %d", rec.Code)
+	}
+	if rec := do(t, h, "PUT", "/api/users/me/mandate", `{"active":true,"max_per_save":5000,"daily_max":10000,"monthly_max":90000,"min_free":0,"goals":["nope"]}`); rec.Code != 400 {
+		t.Fatalf("unknown goal must be refused: %d", rec.Code)
+	}
+	if rec := do(t, h, "PUT", "/api/users/me/mandate", `{"active":true,"max_per_save":5000,"daily_max":10000,"monthly_max":90000,"min_free":20000,"goals":[]}`); rec.Code != 200 {
+		t.Fatalf("grant: %d %s", rec.Code, rec.Body)
+	}
+	do(t, h, "PUT", "/api/users/me", profile)
+	u, _ := s.Store.GetUser(context.Background(), "me")
+	if u.Limits.Mandate == nil || !u.Limits.Mandate.Active || u.Limits.Mandate.MaxPerSave != 5000 {
+		t.Fatalf("editing the profile must not change the mandate: %+v", u.Limits.Mandate)
+	}
+	do(t, h, "PUT", "/api/users/me/mandate", `{"active":false,"max_per_save":0,"daily_max":0,"monthly_max":0,"min_free":0,"goals":[]}`)
+	log, _ := s.Store.ListAudit(context.Background())
+	got := []string{}
+	for _, e := range log {
+		if strings.HasPrefix(e.Event, "mandate_") {
+			got = append(got, e.Event)
+		}
+	}
+	if strings.Join(got, ",") != "mandate_granted,mandate_revoked" {
+		t.Fatalf("audit = %v", got)
+	}
+}

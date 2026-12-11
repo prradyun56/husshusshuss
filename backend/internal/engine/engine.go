@@ -218,10 +218,19 @@ func (e *Engine) propose(ctx context.Context, t *model.Transaction, mode string)
 		SavedToday:    savedToday,
 		SavedMonth:    savedMonth,
 	})
-	return e.decide(ctx, p, dec, u, goal, t.Time, false)
+	covered, why := u.Limits.Mandate.Covers(p.Amount, p.GoalID, u.Balance, savedToday, savedMonth, t.Time)
+	return e.decide(ctx, p, dec, u, goal, t.Time, false, autoCheck{covered, why})
 }
 
-func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decision, u model.User, goal model.Goal, at time.Time, userApproved bool) (model.Proposal, error) {
+// autoCheck is the mandate's verdict on running a saving without the user's tap.
+type autoCheck struct {
+	covered bool
+	why     string
+}
+
+func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decision, u model.User, goal model.Goal, at time.Time, userApproved bool, auto autoCheck) (model.Proposal, error) {
+	mandateOn := u.Limits.Mandate != nil && u.Limits.Mandate.Active
+	byMandate := false
 	p.Trace = dec.Trace
 	p.Rule = dec.Rule
 	p.PolicyReason = dec.Reason
@@ -231,10 +240,15 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 	case !dec.Approved:
 		p.Status = model.StatusRejected
 		event, verdict = "proposal_rejected", "rejected"
-	case !userApproved && u.Limits.ApprovalAbove > 0 && p.Amount > u.Limits.ApprovalAbove:
+	case !userApproved && mandateOn && !auto.covered:
+		p.Status = model.StatusPendingApproval
+		p.PolicyReason = "passed every rule, but " + auto.why
+		event, verdict = "proposal_pending_approval", "approved_pending_user"
+	case !userApproved && !mandateOn && u.Limits.ApprovalAbove > 0 && p.Amount > u.Limits.ApprovalAbove:
 		p.Status = model.StatusPendingApproval
 		event, verdict = "proposal_pending_approval", "approved_pending_user"
 	default:
+		byMandate = !userApproved && mandateOn
 		tr, created, err := e.Store.ExecuteTransfer(ctx, model.Transfer{
 			ID:             store.NewID("tr"),
 			IdempotencyKey: "txn:" + p.TxnID,
@@ -256,6 +270,10 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 			if userApproved {
 				event = "user_approved_executed"
 			}
+			if byMandate {
+				event = "mandate_executed"
+				p.PolicyReason = "passed every rule and " + auto.why
+			}
 			if created && e.Payout != nil {
 				// Ledger is committed; a payout problem is recorded on the transfer and must not undo the saving.
 				if _, err := payout.Sync(ctx, e.Store, e.Payout, tr, e.Now()); err != nil {
@@ -269,6 +287,11 @@ func (e *Engine) decide(ctx context.Context, p model.Proposal, dec model.Decisio
 		p.DecidedAt = &now
 	}
 	p.Explanation = e.explain(ctx, p, goal.Name, u.Limits.OverdraftThreshold)
+	if byMandate && p.Status == model.StatusExecuted {
+		p.Explanation = "Saved automatically under your mandate: " + p.Explanation
+	} else if mandateOn && p.Status == model.StatusPendingApproval {
+		p.Explanation = "Waiting for you: " + auto.why + ". " + p.Explanation
+	}
 	return p, e.finish(ctx, p, event, verdict)
 }
 
@@ -336,7 +359,7 @@ func (e *Engine) Approve(ctx context.Context, id string) (model.Proposal, error)
 		SavedToday:    savedToday,
 		SavedMonth:    savedMonth,
 	})
-	return e.decide(ctx, p, dec, u, goal, now, true)
+	return e.decide(ctx, p, dec, u, goal, now, true, autoCheck{})
 }
 
 func (e *Engine) Decline(ctx context.Context, id string) (model.Proposal, error) {

@@ -10,6 +10,7 @@ type Limits struct {
 	OverdraftThreshold float64  `json:"overdraft_threshold"`
 	ApprovalAbove      int64    `json:"approval_above"`
 	Allowlist          []string `json:"allowlist"`
+	Mandate            *Mandate `json:"mandate,omitempty"`
 }
 
 type User struct {

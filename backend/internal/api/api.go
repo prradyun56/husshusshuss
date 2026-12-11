@@ -52,6 +52,8 @@ func (s *Server) Router() http.Handler {
 			r.Put("/", s.putUser)
 			r.Get("/dashboard", s.dashboard)
 			r.Post("/balance", s.setBalance)
+			r.Get("/mandate", s.getMandate)
+			r.Put("/mandate", s.putMandate)
 			r.Get("/goals", s.listGoals)
 			r.Post("/goals", s.saveGoal)
 			r.Put("/goals/{gid}", s.saveGoal)
@@ -154,7 +156,12 @@ func (s *Server) putUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	in.Limits.Allowlist = clean
+	// The mandate changes only through its own audited endpoint.
+	in.Limits.Mandate = nil
 	u := model.User{ID: uid, Name: strings.TrimSpace(in.Name), Limits: in.Limits, Onboarded: true}
+	if existing, err := s.Store.GetUser(r.Context(), uid); err == nil {
+		u.Limits.Mandate = existing.Limits.Mandate
+	}
 	if _, err := s.Store.GetUser(r.Context(), uid); errors.Is(err, store.ErrNotFound) {
 		if in.Balance != nil {
 			u.Balance = *in.Balance
@@ -419,6 +426,77 @@ func (s *Server) refreshPayout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, t)
+}
+
+func (s *Server) getMandate(w http.ResponseWriter, r *http.Request) {
+	u, err := s.Store.GetUser(r.Context(), chi.URLParam(r, "uid"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if u.Limits.Mandate == nil {
+		writeJSON(w, 200, model.Mandate{})
+		return
+	}
+	writeJSON(w, 200, u.Limits.Mandate)
+}
+
+func (s *Server) putMandate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := chi.URLParam(r, "uid")
+	var m model.Mandate
+	if err := decode(r, &m); err != nil {
+		fail(w, err)
+		return
+	}
+	now := time.Now().UTC()
+	if err := m.Validate(now); err != nil {
+		fail(w, badRequest(err.Error()))
+		return
+	}
+	u, err := s.Store.GetUser(ctx, uid)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if len(m.Goals) > 0 {
+		goals, err := s.Store.ListGoals(ctx, uid)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for _, id := range m.Goals {
+			if _, ok := findGoalByID(goals, id); !ok {
+				fail(w, badRequest("unknown goal "+id))
+				return
+			}
+		}
+	}
+	m.UpdatedAt = now
+	u.Limits.Mandate = &m
+	if err := s.Store.UpdateProfile(ctx, u); err != nil {
+		fail(w, err)
+		return
+	}
+	event, reason := "mandate_granted", "agent may save on its own up to "+policy.Rupees(m.MaxPerSave)+" per save, "+policy.Rupees(m.DailyMax)+" a day, "+policy.Rupees(m.MonthlyMax)+" a month"
+	if !m.Active {
+		event, reason = "mandate_revoked", "every saving now waits for the user"
+	}
+	payload, _ := json.Marshal(m)
+	if _, err := s.Store.AppendAudit(ctx, model.AuditEntry{Time: now, UserID: uid, Event: event, Verdict: "recorded", Rule: "mandate", Reason: reason, Payload: string(payload)}); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, m)
+}
+
+func findGoalByID(goals []model.Goal, id string) (model.Goal, bool) {
+	for _, g := range goals {
+		if g.ID == id {
+			return g, true
+		}
+	}
+	return model.Goal{}, false
 }
 
 func (s *Server) setBalance(w http.ResponseWriter, r *http.Request) {
