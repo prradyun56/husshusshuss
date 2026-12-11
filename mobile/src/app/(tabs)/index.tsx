@@ -1,55 +1,35 @@
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
+import { ArrowRight, Plus, Robot, Tray } from "phosphor-react-native";
 import { useState } from "react";
-import { RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { RefreshControl, TextInput, View } from "react-native";
 import { call, Config, Dashboard, rs, userPath } from "@/lib/api";
 import { toPaise } from "@/lib/form";
-import { Box, Button, c, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
-import { GoalCard } from "@/lib/GoalCard";
+import { GoalRow } from "@/lib/GoalRow";
+import { font, radius, space, useColors } from "@/lib/theme";
+import { Button, Chip, Empty, ErrorText, Panel, Press, Screen, SectionHeader, Skeleton, T } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
 
 const load = (cfg: Config) => call<Dashboard>(cfg, userPath(cfg, "/dashboard"));
 
 export default function Home() {
+  const c = useColors();
   const { data, error, loading, reload, cfg } = useLoad(load);
-  const [sms, setSms] = useState("");
-  const [smsMsg, setSmsMsg] = useState("");
-  const [busy, setBusy] = useState(false);
   const [editBal, setEditBal] = useState(false);
   const [bal, setBal] = useState("");
   const [balErr, setBalErr] = useState("");
 
   if (!cfg.url || !cfg.token) {
     return (
-      <View style={[s.screen, s.content]}>
-        <Box>
-          <Title>Connect to your laptop</Title>
-          <Muted>Open Settings and enter the server address and access token.</Muted>
-          <Link href="/settings" style={{ color: "#1f5eff", marginTop: 6 }}>
-            Go to Settings
-          </Link>
-        </Box>
-      </View>
+      <Screen>
+        <T v="title">BuckMe</T>
+        <Empty
+          title="Connect to your laptop"
+          body="Enter the server address and access token in Settings to see your savings."
+          action={<Button label="Open Settings" onPress={() => router.push("/settings")} />}
+        />
+      </Screen>
     );
   }
-
-  const sendSms = async () => {
-    setBusy(true);
-    setSmsMsg("");
-    try {
-      const r = await call<{ parsed: { amount: number; direction: string; merchant: string }; result: { status?: string } }>(
-        cfg,
-        userPath(cfg, "/sms"),
-        { method: "POST", body: JSON.stringify({ text: sms }) },
-      );
-      setSmsMsg(`${r.parsed.direction} ${rs(r.parsed.amount)} ${r.parsed.merchant} recorded`);
-      setSms("");
-      reload();
-    } catch (e: any) {
-      setSmsMsg(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const saveBalance = async () => {
     const v = toPaise(bal);
@@ -66,90 +46,164 @@ export default function Home() {
   };
 
   const pending = data?.counts?.pending_approval || 0;
+  const first = data?.user.name?.split(" ")[0];
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+    <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.muted} />}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <T v="label" tone="muted">
+          {first ? `Hi ${first}` : "BuckMe"}
+        </T>
+        {cfg.user === "demo" ? <Chip label="Demo account" /> : null}
+      </View>
+
       {error ? <ErrorText>{error}</ErrorText> : null}
-      {!data && !error ? <Loading /> : null}
-      {cfg.user === "demo" ? (
-        <Box>
-          <Title>You are looking at the demo account</Title>
-          <Muted>Set up your own account with your real balance and goals.</Muted>
-          <Link href="/setup" style={{ color: c.accent, marginTop: 4 }}>
-            Set up my account
-          </Link>
-        </Box>
+
+      {!data && !error ? (
+        <View style={{ gap: space.md }}>
+          <Skeleton height={16} width={120} />
+          <Skeleton height={48} width={220} />
+          <Skeleton height={28} width={200} />
+          <View style={{ height: space.lg }} />
+          <Skeleton height={88} round={radius.panel} />
+          <Skeleton height={88} round={radius.panel} />
+        </View>
       ) : null}
+
       {data ? (
         <>
-          <Box>
-            <View style={s.row}>
-              <Muted>Bank balance (tracked)</Muted>
-              <Text style={{ color: c.accent }} onPress={() => setEditBal(!editBal)}>
-                {editBal ? "Cancel" : "Correct"}
-              </Text>
+          <View style={{ gap: space.sm }}>
+            <T v="label" tone="muted">
+              Saved so far
+            </T>
+            <T v="display" style={{ fontVariant: ["tabular-nums"] }}>
+              {rs(data.saved_total)}
+            </T>
+            <View style={{ flexDirection: "row", gap: space.sm, marginTop: 2 }}>
+              <Chip label={`Today ${rs(data.saved_today)}`} tone={data.saved_today > 0 ? "accent" : "neutral"} />
+              <Chip label={`This month ${rs(data.saved_month)}`} />
             </View>
-            <Text style={s.big}>{rs(data.user.balance)}</Text>
-            <Muted>Set aside for goals: {rs(data.set_aside ?? 0)}</Muted>
-            <Text style={s.title}>Free to spend: {rs(data.free ?? data.user.balance)}</Text>
-            <Muted>BuckMe only saves when free money stays above {rs(data.user.limits.min_balance)}</Muted>
+          </View>
+
+          {pending > 0 ? (
+            <Press
+              onPress={() => router.push("/inbox")}
+              accessibilityRole="button"
+              style={{ flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: c.accentSoft, borderRadius: radius.panel, padding: space.lg }}
+            >
+              <Tray size={20} color={c.accent} weight="fill" />
+              <T v="label" style={{ flex: 1, color: c.accent }}>
+                {pending} saving{pending === 1 ? "" : "s"} waiting for your OK
+              </T>
+              <ArrowRight size={18} color={c.accent} />
+            </Press>
+          ) : null}
+
+          <Panel style={{ gap: space.lg }}>
+            <View style={{ flexDirection: "row" }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="caption" tone="muted">
+                  Free to spend
+                </T>
+                <T v="number">{rs(data.free ?? data.user.balance)}</T>
+              </View>
+              <View style={{ width: 1, backgroundColor: c.line, marginHorizontal: space.lg }} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="caption" tone="muted">
+                  Set aside
+                </T>
+                <T v="number">{rs(data.set_aside ?? 0)}</T>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+              <T v="caption" tone="faint" style={{ flex: 1 }}>
+                Bank balance {rs(data.user.balance)}. Keeps at least {rs(data.user.limits.min_balance)} free.
+              </T>
+              <Press onPress={() => setEditBal(!editBal)} accessibilityRole="button" hitSlop={8}>
+                <T v="label" style={{ fontSize: 13 }}>
+                  {editBal ? "Cancel" : "Correct"}
+                </T>
+              </Press>
+            </View>
             {editBal ? (
-              <View style={{ gap: 6, marginTop: 6 }}>
-                <TextInput style={s.input} value={bal} onChangeText={setBal} keyboardType="decimal-pad" placeholder="Balance from your bank app" />
-                <Button label="Save balance" primary onPress={saveBalance} />
+              <View style={{ gap: space.sm }}>
+                <T v="caption" tone="muted">
+                  Balance from your bank app (₹)
+                </T>
+                <TextInput
+                  value={bal}
+                  onChangeText={setBal}
+                  keyboardType="decimal-pad"
+                  placeholder="12500"
+                  placeholderTextColor={c.faint}
+                  style={{ fontFamily: font.regular, fontSize: 16, color: c.ink, backgroundColor: c.sunken, borderRadius: radius.input, paddingHorizontal: space.lg, paddingVertical: 12 }}
+                />
+                <Button label="Save balance" onPress={saveBalance} />
                 {balErr ? <ErrorText>{balErr}</ErrorText> : null}
               </View>
             ) : null}
-          </Box>
-          <Box>
-            <Muted>Saved so far</Muted>
-            <Text style={s.big}>{rs(data.saved_total)}</Text>
-            <Muted>
-              Today {rs(data.saved_today)} · This month {rs(data.saved_month)}
-            </Muted>
-          </Box>
-          <Box>
-            <View style={s.row}>
-              <Title>🤖 Agent mandate: {data.user.limits.mandate?.active ? "ON" : "OFF"}</Title>
-              <Link href="/mandate" style={{ color: c.accent }}>
-                {data.user.limits.mandate?.active ? "Change" : "Set up"}
-              </Link>
-            </View>
-            <Muted>
-              {data.user.limits.mandate?.active
-                ? `BuckMe saves on its own up to ${rs(data.user.limits.mandate.max_per_save)} per save, ${rs(data.user.limits.mandate.daily_max)} a day.`
-                : "Let BuckMe save on its own within limits you set. Otherwise it asks every time."}
-            </Muted>
-          </Box>
-          {pending > 0 ? (
-            <Box>
-              <Title>
-                {pending} saving{pending === 1 ? "" : "s"} waiting for you
-              </Title>
-              <Link href="/inbox" style={{ color: "#1f5eff" }}>
-                Open Inbox
-              </Link>
-            </Box>
-          ) : null}
-          <View style={s.row}>
-            <Title>Goals</Title>
-            <Link href="/goal" style={{ color: c.accent }}>
-              + Add goal
-            </Link>
+          </Panel>
+
+          <Link href="/mandate" asChild>
+            <Press accessibilityRole="button">
+              <Panel>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                    <Robot size={20} color={c.ink} weight="duotone" />
+                    <T v="heading">Agent mandate</T>
+                  </View>
+                  <Chip label={data.user.limits.mandate?.active ? "On" : "Off"} tone={data.user.limits.mandate?.active ? "accent" : "neutral"} />
+                </View>
+                <T v="caption" tone="muted">
+                  {data.user.limits.mandate?.active
+                    ? `Saves on its own up to ${rs(data.user.limits.mandate.max_per_save)} a time, ${rs(data.user.limits.mandate.daily_max)} a day. Tap to change.`
+                    : "Let BuckMe save small amounts without asking. Tap to set up."}
+                </T>
+              </Panel>
+            </Press>
+          </Link>
+
+          <View style={{ gap: space.md }}>
+            <SectionHeader
+              title="Goals"
+              action={
+                data.goals.length > 0 ? (
+                  <Link href="/goal" asChild>
+                    <Press
+                      accessibilityRole="button"
+                      style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: c.ink, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 14 }}
+                    >
+                      <Plus size={14} color={c.onInk} weight="bold" />
+                      <T v="label" style={{ color: c.onInk, fontSize: 13 }}>
+                        New goal
+                      </T>
+                    </Press>
+                  </Link>
+                ) : null
+              }
+            />
+            {data.goals.length === 0 ? (
+              <Empty
+                title="No goals yet"
+                body="Add one so BuckMe knows where to put your round-ups."
+                action={<Button label="Create a goal" onPress={() => router.push("/goal")} icon={<Plus size={16} color={c.onInk} weight="bold" />} />}
+              />
+            ) : (
+              data.goals.map((g) => <GoalRow key={g.id} g={g} />)
+            )}
           </View>
-          {data.goals.length === 0 ? <Muted>No goals yet. Add one so BuckMe knows where to put savings.</Muted> : null}
-          {data.goals.map((g) => (
-            <GoalCard key={g.id} g={g} cfg={cfg} onChanged={reload} />
-          ))}
-          <Box>
-            <Title>Add a bank SMS</Title>
-            <Muted>Paste a debit or credit SMS. It updates your balance and may trigger a saving.</Muted>
-            <TextInput style={[s.input, { minHeight: 80, textAlignVertical: "top" }]} multiline value={sms} onChangeText={setSms} placeholder="Rs.250.00 debited from ..." />
-            <Button label={busy ? "Sending..." : "Send"} primary disabled={busy || !sms.trim()} onPress={sendSms} />
-            {smsMsg ? <Muted>{smsMsg}</Muted> : null}
-          </Box>
+
+          {cfg.user === "demo" ? (
+            <Panel>
+              <T v="heading">This is the demo account</T>
+              <T v="caption" tone="muted">
+                Set up your own with your real balance and goals.
+              </T>
+              <Button label="Set up my account" kind="secondary" onPress={() => router.push("/setup")} />
+            </Panel>
+          ) : null}
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }

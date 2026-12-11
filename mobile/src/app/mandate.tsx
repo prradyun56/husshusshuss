@@ -1,11 +1,13 @@
 import { router } from "expo-router";
+import { Check } from "phosphor-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { View } from "react-native";
 import { call, Config, Goal, Mandate, rs, userPath } from "@/lib/api";
 import { useConfig } from "@/lib/config";
 import { Choice, Field, toPaise } from "@/lib/form";
+import { radius, space, useColors } from "@/lib/theme";
+import { Button, Chip, ErrorText, Panel, Press, Screen, SectionHeader, Skeleton, T } from "@/lib/ui";
 import { useLoad } from "@/lib/useLoad";
-import { Box, Button, c, ErrorText, Loading, Muted, s, Title } from "@/lib/ui";
 
 type Expiry = "never" | "30" | "90";
 
@@ -18,12 +20,24 @@ const rupees = (p: number) => (p > 0 ? String(p / 100) : "");
 
 export default function MandateScreen() {
   const { data, error } = useLoad(load);
-  if (error) return <ErrorText>{error}</ErrorText>;
-  if (!data) return <Loading />;
+  if (error)
+    return (
+      <Screen header={false}>
+        <ErrorText>{error}</ErrorText>
+      </Screen>
+    );
+  if (!data)
+    return (
+      <Screen header={false}>
+        <Skeleton height={140} />
+        <Skeleton height={260} />
+      </Screen>
+    );
   return <MandateForm m={data.m} goals={data.goals} />;
 }
 
 function MandateForm({ m, goals }: { m: Mandate; goals: Goal[] }) {
+  const c = useColors();
   const { cfg } = useConfig();
   const [perSave, setPerSave] = useState(rupees(m.max_per_save) || "50");
   const [daily, setDaily] = useState(rupees(m.daily_max) || "100");
@@ -48,7 +62,10 @@ function MandateForm({ m, goals }: { m: Mandate; goals: Goal[] }) {
   };
 
   const grant = () => {
-    const p = toPaise(perSave), d = toPaise(daily), mo = toPaise(monthly), f = toPaise(minFree || "0");
+    const p = toPaise(perSave),
+      d = toPaise(daily),
+      mo = toPaise(monthly),
+      f = toPaise(minFree || "0");
     if (!p || !d || !mo || f === null) return setErr("Fill every amount, like 50");
     if (p > d || d > mo) return setErr("Per save must be at most daily, and daily at most monthly");
     const body: Partial<Mandate> = { active: true, max_per_save: p, daily_max: d, monthly_max: mo, min_free: f, goals: picked };
@@ -61,50 +78,87 @@ function MandateForm({ m, goals }: { m: Mandate; goals: Goal[] }) {
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <Box>
-        <Title>{m.active ? "Mandate is ON" : "Mandate is OFF"}</Title>
-        {m.active ? (
-          <Muted>
-            BuckMe saves on its own up to {rs(m.max_per_save)} per save, {rs(m.daily_max)} a day and {rs(m.monthly_max)} a month, keeping at least {rs(m.min_free)} free
-            {m.expires_at ? `, until ${new Date(m.expires_at).toLocaleDateString("en-IN")}` : ""}.
-          </Muted>
-        ) : (
-          <Muted>Every saving waits for you to approve it in the Inbox.</Muted>
-        )}
-        <Muted>The guardrails still check every saving. Anything outside the mandate goes to your Inbox. Every action is in the audit log. Sandbox: no real money moves.</Muted>
-      </Box>
-      <Field label="Most per saving (₹)" value={perSave} onChangeText={setPerSave} keyboardType="decimal-pad" />
-      <Field label="Most per day (₹)" value={daily} onChangeText={setDaily} keyboardType="decimal-pad" />
-      <Field label="Most per month (₹)" value={monthly} onChangeText={setMonthly} keyboardType="decimal-pad" />
-      <Field label="Always keep free to spend (₹)" value={minFree} onChangeText={setMinFree} keyboardType="decimal-pad" hint="BuckMe never saves on its own if it would leave less than this free." />
-      <Text style={s.text}>Which goals? (none picked = any goal)</Text>
-      <View style={{ gap: 6 }}>
-        {goals.map((g) => {
-          const on = picked.includes(g.id);
-          return (
-            <Pressable key={g.id} onPress={() => toggle(g.id)} style={[s.box, { padding: 10, borderColor: on ? c.accent : c.line, borderWidth: on ? 2 : 1 }]}>
-              <Text style={[s.title, on && { color: c.accent }]}>
-                {on ? "☑ " : "☐ "}
-                {g.name}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <Screen header={false}>
+      <Panel>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <T v="heading">Saving without asking</T>
+          <Chip label={m.active ? "On" : "Off"} tone={m.active ? "accent" : "neutral"} />
+        </View>
+        <T v="body" tone="muted">
+          {m.active
+            ? `BuckMe saves on its own up to ${rs(m.max_per_save)} a time, ${rs(m.daily_max)} a day and ${rs(m.monthly_max)} a month, keeping ${rs(m.min_free)} free${
+                m.expires_at ? `, until ${new Date(m.expires_at).toLocaleDateString("en-IN")}` : ""
+              }.`
+            : "Right now every saving waits for your OK in the Inbox."}
+        </T>
+        <T v="caption" tone="muted">
+          Anything bigger still asks you. The guardrails check every saving, and each one is in the audit log. Sandbox: no real money moves.
+        </T>
+      </Panel>
+
+      <View style={{ gap: space.md }}>
+        <SectionHeader title="Limits" />
+        <Field label="Most per saving (₹)" value={perSave} onChangeText={setPerSave} keyboardType="decimal-pad" />
+        <Field label="Most per day (₹)" value={daily} onChangeText={setDaily} keyboardType="decimal-pad" />
+        <Field label="Most per month (₹)" value={monthly} onChangeText={setMonthly} keyboardType="decimal-pad" />
+        <Field label="Always keep free to spend (₹)" value={minFree} onChangeText={setMinFree} keyboardType="decimal-pad" hint="Never saves on its own if it would leave less than this." />
       </View>
-      <Text style={s.text}>Ends</Text>
-      <Choice<Expiry>
-        value={expiry}
-        onChange={setExpiry}
-        options={[
-          { value: "never", label: "When I turn it off" },
-          { value: "30", label: "In 30 days" },
-          { value: "90", label: "In 90 days" },
-        ]}
-      />
+
+      <View style={{ gap: space.md }}>
+        <SectionHeader title="Goals it may fill" />
+        <T v="caption" tone="muted">
+          None picked means any goal.
+        </T>
+        <View style={{ backgroundColor: c.surface, borderRadius: radius.panel, overflow: "hidden" }}>
+          {goals.map((g, i) => {
+            const on = picked.includes(g.id);
+            return (
+              <Press
+                key={g.id}
+                onPress={() => toggle(g.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}
+              >
+                <T v="label" style={{ flex: 1 }}>
+                  {g.name}
+                </T>
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    borderWidth: on ? 0 : 1.5,
+                    borderColor: c.faint,
+                    backgroundColor: on ? c.ink : "transparent",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {on ? <Check size={13} color={c.onInk} weight="bold" /> : null}
+                </View>
+              </Press>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={{ gap: space.md }}>
+        <SectionHeader title="Ends" />
+        <Choice<Expiry>
+          value={expiry}
+          onChange={setExpiry}
+          options={[
+            { value: "never", label: "When I turn it off" },
+            { value: "30", label: "In 30 days" },
+            { value: "90", label: "In 90 days" },
+          ]}
+        />
+      </View>
+
       {err ? <ErrorText>{err}</ErrorText> : null}
-      <Button label={busy ? "Saving..." : m.active ? "Update mandate" : "Turn on mandate"} primary disabled={busy} onPress={grant} />
-      {m.active ? <Button label="Turn off (revoke)" disabled={busy} onPress={revoke} /> : null}
-    </ScrollView>
+      <Button label={busy ? "Saving..." : m.active ? "Update" : "Turn on"} disabled={busy} onPress={grant} />
+      {m.active ? <Button label="Turn off" kind="secondary" disabled={busy} onPress={revoke} /> : null}
+    </Screen>
   );
 }
