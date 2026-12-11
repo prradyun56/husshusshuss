@@ -16,6 +16,15 @@ function wave(level: number, phase: number, amp: number) {
   return d + " L100 110 L0 110 Z";
 }
 
+/** "0%", "<0.1%", "0.1%".."9.9%", then whole percents. Anything saved never reads as zero. */
+export function percentLabel(p: number): string {
+  const pct = Math.max(0, Math.min(1, p)) * 100;
+  if (pct === 0) return "0%";
+  if (pct < 0.1) return "<0.1%";
+  if (pct < 10) return `${Math.floor(pct * 10) / 10}%`;
+  return `${Math.floor(pct)}%`;
+}
+
 /** Goal progress as liquid in a sphere. `progress` is 0..1. The number turns light where the liquid covers it. */
 export function Sphere({ size, progress, showNumber = true }: { size: number; progress: number; showNumber?: boolean }) {
   const c = useColors();
@@ -41,12 +50,13 @@ export function Sphere({ size, progress, showNumber = true }: { size: number; pr
   // shortcut: the light copy of the number is cut flat at the liquid's mean height, not along the wave; fine at these sizes.
   const cut = useAnimatedStyle(() => ({ height: (Math.max(0, 100 - (level.get() - 1.5)) / 100) * size }));
 
-  const label = String(Math.floor(p * 100));
+  const label = percentLabel(p);
+  const scale = label.length <= 3 ? 1 : label.length === 4 ? 0.8 : 0.66;
   const number = (color: string) => (
     <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: size, alignItems: "center", justifyContent: "center" }}>
       <Text
         allowFontScaling={false}
-        style={{ fontFamily: font.semibold, fontSize: size * (size < 80 ? 0.34 : 0.38), letterSpacing: -size * 0.015, color, fontVariant: ["tabular-nums"], includeFontPadding: false }}
+        style={{ fontFamily: font.semibold, fontSize: size * (size < 80 ? 0.34 : 0.38) * scale, letterSpacing: -size * 0.015, color, fontVariant: ["tabular-nums"], includeFontPadding: false }}
       >
         {label}
       </Text>
@@ -57,8 +67,8 @@ export function Sphere({ size, progress, showNumber = true }: { size: number; pr
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={`${label} percent saved`}
-      accessibilityValue={{ min: 0, max: 100, now: Number(label) }}
+      accessibilityLabel={`${label} saved`}
+      accessibilityValue={{ min: 0, max: 100, now: Math.floor(p * 100) }}
       style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: c.sunken }}
     >
       {showNumber ? number(c.ink) : null}
